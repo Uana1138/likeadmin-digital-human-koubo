@@ -18,9 +18,13 @@ test('standard MCP client discovers and calls the tools over STDIO', async t => 
   t.after(async () => { await client.close(); await rm(workspace, { recursive: true, force: true }); });
   await client.connect(transport);
   const { tools } = await client.listTools();
+  assert.match(client.getInstructions(), /平台默认、从账号已有音色中选、或选本机录音新克隆/);
+  assert.match(client.getInstructions(), /按编号发音频，等用户选定音色再试拍/);
+  const voiceInput = tools.find(tool => tool.name === 'likeadmin_voice_quote').inputSchema.properties.request;
+  assert.equal(voiceInput.anyOf.find(schema => schema.properties.action.const === 'clone').properties.chooseLocal.const, true);
   assert.deepEqual(tools.map(tool => tool.name), ['likeadmin_check_update', 'likeadmin_apply_update', 'likeadmin_update_status', 'likeadmin_budget', 'likeadmin_photo_upload', 'likeadmin_style_previews', 'likeadmin_packaging_gallery', 'likeadmin_plan', 'likeadmin_edit_plan', 'likeadmin_packaging_plan', 'likeadmin_audio_edits', 'likeadmin_cover_edit', 'likeadmin_role', 'likeadmin_roles', 'likeadmin_quality', 'likeadmin_quality_review',
     'likeadmin_sample_review', 'likeadmin_retake', 'likeadmin_asset_quote', 'likeadmin_asset_execute',
-    'likeadmin_asset_status', 'likeadmin_take_import', 'likeadmin_assets', 'likeadmin_quote', 'likeadmin_submit', 'likeadmin_status', 'likeadmin_reconcile', 'likeadmin_download', 'likeadmin_render', 'likeadmin_render_status', 'likeadmin_workspace', 'likeadmin_voice_list', 'likeadmin_voice_quote', 'likeadmin_voice_execute', 'likeadmin_voice_download', 'likeadmin_persona_save', 'likeadmin_catalog']);
+    'likeadmin_asset_status', 'likeadmin_take_import', 'likeadmin_assets', 'likeadmin_quote', 'likeadmin_submit', 'likeadmin_status', 'likeadmin_reconcile', 'likeadmin_download', 'likeadmin_render', 'likeadmin_render_status', 'likeadmin_workspace', 'likeadmin_voice_list', 'likeadmin_voice_quote', 'likeadmin_voice_execute', 'likeadmin_voice_download', 'likeadmin_voice_previews', 'likeadmin_persona_save', 'likeadmin_catalog']);
   const reply = await client.callTool({ name: 'likeadmin_workspace', arguments: {} });
   assert.equal(JSON.parse(reply.content[0].text).directory, workspace);
   const unconfirmedUpdate = await client.callTool({ name: 'likeadmin_apply_update', arguments: {

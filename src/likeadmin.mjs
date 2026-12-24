@@ -251,9 +251,12 @@ export function makeLikeAdmin({ site = market, key, loadKey, mediaOrigins = [], 
       const query = new URLSearchParams({ self: 'true', page_size: '20', page_number: String(page) });
       if (title) query.set('title', title);
       const data = await request(voiceApp + '/list_voices?' + query);
-      return { total: data.total, page, items: (data.items ?? []).map(item => ({
+      const items = (data.items ?? []).map(item => ({
         voiceId: item.model_id ?? item.id, title: item.title, visibility: item.visibility,
-      })) };
+      }));
+      const missingItems = page === 1 && Number(data.total) > 0 && items.length === 0;
+      return { total: data.total, page, items,
+        ...(missingItems ? { notice: 'LikeAdmin 返回了音色数量，但没有返回音色详情。可继续使用已知的音色 ID 或平台默认音色。' } : {}) };
     },
     voiceSubmit: async (action, body) => {
       const data = await request(voiceApp + (action === 'clone' ? '/clone_voice' : '/tts'), body, 120_000);

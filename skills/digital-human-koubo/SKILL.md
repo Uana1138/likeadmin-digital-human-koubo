@@ -1,6 +1,6 @@
 ---
 name: likeadmin-koubo
-description: 按原稿逐字读、润色已有稿件或根据主题策划数字人口播。推荐两种剪辑风格并发预览图。用授权的照片和音色经 LikeAdmin 配音、试拍和生成，在本机输出 16:9、9:16 或 3:4 的字幕成片和封面。也用于检查更新或更新口播。
+description: 按原稿逐字读、润色已有稿件或根据主题策划数字人口播。推荐两种剪辑风格并发预览图。用授权照片，并从 LikeAdmin 默认音色、已有音色或录音克隆中选择后配音、试拍和生成，在本机输出 16:9、9:16 或 3:4 的字幕成片和封面。也用于检查更新或更新口播。
 ---
 
 # 数字人口播
@@ -53,13 +53,25 @@ description: 按原稿逐字读、润色已有稿件或根据主题策划数字�
 ### 准备素材和连接
 
 1. 开始制作时，用本机 MCP `likeadmin_assets` 核对余额、能力和当前单价。连接缺失时按 `references/install.md` 引导安装，API Key 输入安装终端。
-2. 用 `likeadmin_workspace` 找作品目录和 `personaFile`。优先复用已有角色和音色。上传授权照片前说清照片将发送到 `api.likeadmin.cn` 临时存储，取得同意后用 `likeadmin_photo_upload` 传本机完整路径，或用 `chooseLocal: true` 打开选图窗口。Linux 窗口需要 Zenity 或 KDialog。窗口不可用时，请用户提供本机完整路径。已有音色用 `likeadmin_voice_list` 免费确认。用户明确要求长期复用某个形象或音色时，用 `likeadmin_persona_save` 保存。
+2. 用 `likeadmin_workspace` 找作品目录和 `personaFile`。优先复用用户已指定的角色。上传授权照片前说清照片将发送到 `api.likeadmin.cn` 临时存储，取得同意后用 `likeadmin_photo_upload` 传本机完整路径，或用 `chooseLocal: true` 打开选图窗口。Linux 窗口需要 Zenity 或 KDialog。窗口不可用时，请用户提供本机完整路径。音色按下一步选择。用户明确要求长期复用某个形象或音色时，用 `likeadmin_persona_save` 保存。
 3. 普通录音驱动口播可用一张授权的正脸照片。需要可复用角色、服装或多个场景时，按 `references/new-avatar.md` 选择四视图和场景。上传时传 `project` 和 `role` 绑定作品角色。临时链接到期可从本机再次上传。只把长期可访问的链接设为跨项目默认。
-4. 克隆或配音按 `references/likeadmin.md`。场景、空镜、贴纸、配乐、音效和搜索用 `likeadmin_asset_quote`、`likeadmin_asset_execute`、`likeadmin_asset_status`，工具对应见 `references/likeadmin-capabilities.md`。使用网页资料时，核对原文来源与素材授权。
+4. 场景、空镜、贴纸、配乐、音效和搜索用 `likeadmin_asset_quote`、`likeadmin_asset_execute`、`likeadmin_asset_status`，工具对应见 `references/likeadmin-capabilities.md`。使用网页资料时，核对原文来源与素材授权。
 
-### 2. 分段 + 报价
+### 2. 选音色、配音和报价
 
-有固定音色 ID 时，先传本作品 `project` 给 `likeadmin_voice_quote` 估算需要合成的各段配音费用，确认后用 `likeadmin_voice_execute` 合成。需要新建音色时，对用户授权的原始录音以 `clone` 报价，确认后获取私有音色 ID。已经有完整录音时直接用它驱动。
+进入视频制作时，在提交语音或试拍前确认每位主播用哪个声音。用户已说清楚的直接沿用。未指定时，与当前还需确认的画幅或素材一起问，给用户这三个选项。
+
+1. **用 LikeAdmin 默认音色**。无需上传录音。对每段定稿配音时，传 `request.action: "tts"` 和 `useDefaultVoice: true`，省略 `voiceId`。即使本机保存过常用音色，这次也按平台默认。
+2. **选用已有音色**。用 `likeadmin_voice_list` 免费查看账号内保存的音色，按名称列出。若有多个候选且用户尚未指定，从下方试听流程发音频后再请用户选。列表确实为空时展示默认音色和新克隆选项。如果接口返回有音色但没有条目，说明列表暂时取不到详情，仍可用用户给出的音色 ID 或本机保存的常用音色提供试听。
+3. **上传录音，克隆一个新音色**。邀请用户选择或拖入一段本人或已获授权的清晰录音。已克隆过也可以继续新建，给每个版本起个容易分辨的名字。在 `likeadmin_voice_quote` 传 `request.action: "clone"`、音色名和录音来源。用 `chooseLocal: true` 打开选录音窗口，也可以传 `audioFile` 本机绝对路径或已授权的 `audioUrl`。报价时录音留在本机。说明执行时录音将发给 LikeAdmin，报出本账号现价，得到用户确认后才调用 `likeadmin_voice_execute`。
+
+新音色默认为该 LikeAdmin 账号的私有音色。把这次新建的音色也列入候选。用户明确指定使用某个音色时，将其 `voiceId` 用于本期配音。以后用同一账号创作时，可以从列表再次选它，也可以克隆其他音色。只有用户明确要求把某个音色设为跨项目常用音色，才调用 `likeadmin_persona_save`。两个主播可以分别选不同的音色。已有录音且用户明确要直接使用这段原声时，跳过克隆和配音，用该录音驱动对应口型。
+
+**有多个候选时先试听。** 让候选音色读本期同一句短台词，使用相同的语言、语速和音量。每个音色用同一 `project` 分别调用 `likeadmin_voice_quote`，把候选名称和试听总价发给用户。用户确认后逐个执行原报价，再用 `likeadmin_voice_previews` 把带编号的音频发在同一轮。能播放时附可播放音频，保留对应的本机音频链接供其他客户端打开。让用户回复编号或名称。用户未选定前只制作试听，暂缓正式配音和口型试拍。若没播出来，用同一试听结果再发一次，避免重新合成。某个音色下载失败时仍展示已成功的试听，报告失败项。用户已指定音色时可以直接用它，用户要求对比时仍先发试听。
+
+克隆费与文案配音费分别报价。所有语音报价传本作品的 `project`，使用同一项目预算。配音也先用 `likeadmin_voice_quote` 报价再执行，将返回的 `audioUrl` 交给对应段落。试拍时给用户回听这次选定的音色。格式、选择录音和复用细节见 [音色选择与克隆](references/voice.md)。
+
+#### 口播报价
 
 把原 `script.json` 格式的分段交给 `likeadmin_quote`，填项目名和图片链接。新项目的图片数字人默认 MAX 档。用户指定标准或快速档时，分别传 `quality: "standard"` 或 `quality: "fast"`。已有报价的项目重新估价时，省略 `quality` 会沿用原档位。先把报价返回的档位、时长和积分给用户确认。每段仍使用 `id`、`t`、`shot`，支持 `lang_code`、`sub`、角色 `host`、标题 `heading`、要点 `bullets`、项目内素材 `asset`。音频驱动传各段 `audioUrl`，MCP 实测时长并返回估价。直接文案驱动用 `mode: "text"`、参考音频链接和预计朗读时长，实际费用按平台计量。在一次总预算内依次花费用时，计算已花的语音费和剩余积分。
 

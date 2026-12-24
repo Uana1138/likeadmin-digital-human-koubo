@@ -11,9 +11,7 @@
 
 ## LikeAdmin 音色
 
-- `likeadmin_voice_list` 免费列出已有音色。用用户选择的 `voiceId` 直接配音，或者让 `likeadmin_voice_quote` 使用已保存的固定音色。
-- 克隆时调用 `likeadmin_voice_quote`，其中 `request.action` 为 `clone`，提供 `title` 和用户授权的 `audioFile`（本机绝对路径）或 `audioUrl`（HTTPS 链接）。确认报价后传 `quoteId` 和 `maxPoints` 给 `likeadmin_voice_execute`。新音色默认为私有。
-- 配音时同样先报价，将 `request.action` 设为 `tts`，填口播 `text` 和 `voiceId`。完成后把 `audioUrl` 给 `likeadmin_quote` 的音频驱动分段。报价有效 15 分钟。断线时先核对原请求，避免重复付费。
+创作时可选 LikeAdmin 默认音色、账号中已有的音色，或提供录音私有克隆新音色。用 `likeadmin_voice_list` 查看已有音色，克隆与配音都先调用 `likeadmin_voice_quote`，再在用户确认后调用 `likeadmin_voice_execute`。报价有效 15 分钟。断线时先核对原请求，避免重复付费。[音色选择与克隆](voice.md)
 
 ## 素材操作
 

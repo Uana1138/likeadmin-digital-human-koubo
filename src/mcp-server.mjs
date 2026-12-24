@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { savePersona } from './local-profile.mjs';
@@ -47,6 +47,8 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
   const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.2' }, {
     instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。' +
       (local && production ? '定稿保存后，用 likeadmin_edit_plan 把所选风格安排到每段。' : '') +
+      (local && voice ? '生成口播前请用户选音色：平台默认、从账号已有音色中选、或选本机录音新克隆。已明确的选择直接沿用。账号已有克隆音色时仍可继续新建。' : '') +
+      (local && voice?.previews ? '多个候选音色尚未定时，先用同一句台词统一报价。用户确认后合成试听，用 likeadmin_voice_previews 按编号发音频，等用户选定音色再试拍。' : '') +
       '试拍阶段展示原始口型片段，确认后续拍、质检并按已保存风格本机出片。用户问包装效果时，调用 likeadmin_packaging_gallery 发图。先报价并取得用户确认，再提交付费任务。',
   });
   function register(name, description, inputSchema, action, readOnlyHint = false) {
@@ -312,26 +314,52 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
     }), true);
   }
   if (voice) {
-    register('likeadmin_voice_list', '免费列出自己账号可用的 LikeAdmin 音色。已有克隆音色可以直接复用。', {
+    register('likeadmin_voice_list', '免费列出自己账号保存的 LikeAdmin 音色。按名称展示给用户选用，已经有音色也可以继续新克隆。', {
       title: z.string().max(80).optional(), page: z.number().int().positive().optional(),
     }, api.voiceList, true);
-    register('likeadmin_voice_quote', '查询语音克隆或文字转语音的现价。克隆可以用已授权的本机录音或 HTTPS 录音链接。', {
+    register('likeadmin_voice_quote', '查询语音克隆或配音的现价。克隆可选本机录音、传完整路径或提供 HTTPS 链接。此步骤不上传录音。配音传已有音色 ID 或明确选用平台默认音色。', {
       project: project.optional(),
       request: z.discriminatedUnion('action', [
         z.object({ action: z.literal('clone'), title: z.string().trim().min(1).max(100),
-          audioUrl: mediaUrl.optional(), audioFile: z.string().max(4096).optional() }),
+          audioUrl: mediaUrl.optional(), audioFile: z.string().max(4096).optional(),
+          ...(local ? { chooseLocal: z.literal(true).optional() } : {}) }),
         z.object({ action: z.literal('tts'), text: z.string().trim().min(1).max(500),
           voiceId: voiceId.optional(), useDefaultVoice: z.boolean().optional(),
           prosody: z.object({ speed: z.number().min(0.5).max(2), volume: z.number().min(-10).max(10),
             normalize_loudness: z.boolean() }).partial().optional() }),
       ]),
     }, ({ request, project }) => voice.quote(request, project));
-    register('likeadmin_voice_execute', '执行用户已确认的语音报价，会扣该用户的积分。克隆返回私人音色 ID，合成返回口播音频链接。', {
+    register('likeadmin_voice_execute', '执行用户已确认的语音报价。克隆时将已授权的录音发给 LikeAdmin，返回当前账号以后可选用的私有音色 ID。配音返回可驱动口型的音频链接。', {
       quoteId: z.string().uuid(), maxPoints: z.number().finite().nonnegative(),
     }, voice.execute);
     if (local && voice.download) register('likeadmin_voice_download', '把当前项目已合成的配音保存为本机修音或剪辑素材，无需再次提交语音。', {
       project, quoteId: z.string().uuid(),
     }, voice.download);
+    if (local && voice.previews) {
+      server.registerTool('likeadmin_voice_previews', {
+        description: '把当前作品中已合成的同一句配音按候选音色编号返回试听短音频和本机路径。把音频和名称发给用户，等用户选定再做正式配音。重听时使用同一报价 ID。',
+        inputSchema: {
+          project,
+          samples: z.array(z.object({ quoteId: z.string().uuid(), title: z.string().trim().min(1).max(100) })).min(1).max(6),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false },
+      }, async args => {
+        try {
+          const result = await voice.previews(args);
+          const content = [{ type: 'text', text: JSON.stringify(result) }];
+          for (const sample of result.samples) {
+            if (sample.status !== 'ready') continue;
+            const label = `${sample.number}. ${sample.title}`;
+            const data = await stat(sample.file).then(info => info.size <= 512 * 1024 ? readFile(sample.file) : null).catch(() => null);
+            content.push({ type: 'text', text: label + '\n' + sample.file });
+            if (data) content.push({ type: 'audio', mimeType: 'audio/mpeg', data: data.toString('base64') });
+          }
+          return { content };
+        } catch (error) {
+          return { isError: true, content: [{ type: 'text', text: error.message }] };
+        }
+      });
+    }
     register('likeadmin_persona_save', '将用户明确要求长期复用的形象或音色保存在本机。临时签名素材链接用于单个作品。', {
       voiceId: voiceId.optional(), imageUrl: mediaUrl.optional(), referenceAudioUrl: mediaUrl.optional(),
     }, fields => savePersona(personaFile, fields));

@@ -5,14 +5,16 @@ import { basename, extname, isAbsolute, join } from 'node:path';
 import { projectDirectory, withLock } from './production.mjs';
 import { downloadFile, probeMedia } from './workflow.mjs';
 import { httpsMedia } from './likeadmin.mjs';
+import { chooseLocalFile } from './local-file-picker.mjs';
+import { projectAsset } from './post-audio.mjs';
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const allowedFormats = new Set(['.wav', '.mp3', '.ogg', '.flac']);
+const audioMimes = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac' };
 const readJson = async file => JSON.parse(await readFile(file, 'utf8'));
 const missing = error => error.code === 'ENOENT';
 
 async function inspectAudio(file) {
-  if (!isAbsolute(file) || !allowedFormats.has(extname(file).toLowerCase())) {
+  if (!isAbsolute(file) || !Object.hasOwn(audioMimes, extname(file).toLowerCase())) {
     throw new Error('请选择本机 WAV、MP3、OGG 或 FLAC 录音的绝对路径。');
   }
   const value = await stat(file).catch(() => null);
@@ -22,7 +24,15 @@ async function inspectAudio(file) {
   return { size: value.size, mtimeMs: value.mtimeMs };
 }
 
-export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
+export function chooseRecording(options) {
+  return chooseLocalFile({
+    prompt: '选择用于克隆音色的本机录音（WAV、MP3、OGG 或 FLAC）',
+    label: '录音', extensions: Object.keys(audioMimes),
+    unavailable: '当前环境无法打开录音选择窗口。请把录音拖进对话或给出完整路径。Linux 桌面可用 Zenity 或 KDialog。',
+  }, options);
+}
+
+export function makeVoiceWorkflow({ api, workDir, persona, budget, pick = chooseRecording, probe = probeMedia }) {
   const dir = join(workDir, '.voice-jobs');
   const active = new Set();
 
@@ -37,8 +47,12 @@ export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
     let input;
     let file;
     if (args.action === 'clone') {
-      if (Boolean(args.audioUrl) === Boolean(args.audioFile)) throw new Error('克隆音色时请选择一个录音链接或一个本机录音文件。');
-      if (args.audioFile) file = { path: args.audioFile, ...await inspectAudio(args.audioFile) };
+      if ([args.audioUrl, args.audioFile, args.chooseLocal].filter(Boolean).length !== 1) {
+        throw new Error('请选择一种录音来源。可打开选录音窗口、提供本机完整路径，或提供 HTTPS 链接。');
+      }
+      const path = args.chooseLocal ? await pick() : args.audioFile;
+      if (args.chooseLocal && !path) return { status: 'cancelled' };
+      if (path) file = { path, ...await inspectAudio(path) };
       input = { title: args.title, visibility: 'private' };
       if (args.audioUrl) input.audio_url = httpsMedia(args.audioUrl).href;
     } else {
@@ -82,8 +96,8 @@ export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
         if (checked.size !== quote.file.size || checked.mtimeMs !== quote.file.mtimeMs) throw new Error('录音文件已变更，请重新报价。');
         body = new FormData();
         for (const [key, value] of Object.entries(quote.input)) body.append(key, value);
-        const mimes = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac' };
-        body.append('voices', await openAsBlob(quote.file.path, { type: mimes[extname(quote.file.path).toLowerCase()] }), basename(quote.file.path));
+        const type = audioMimes[extname(quote.file.path).toLowerCase()];
+        body.append('voices', await openAsBlob(quote.file.path, { type }), basename(quote.file.path));
       }
       const budgetId = 'voice:' + quoteId;
       if (budget && quote.project) await budget.reserve(quote.project, [{ id: budgetId, points: latest.points }]);
@@ -102,10 +116,19 @@ export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
     }
   }
 
-  async function download({ project, quoteId }) {
+  async function speechQuote(project, quoteId) {
     if (!uuid.test(quoteId)) throw new Error('语音报价 ID 不正确。');
     const quote = await readJson(join(dir, quoteId + '.json')).catch(error => { if (!missing(error)) throw error; });
     if (quote?.project !== project || quote?.action !== 'tts') throw new Error('该配音不属于当前项目。');
+    return quote;
+  }
+
+  async function download({ project, quoteId }) {
+    await speechQuote(project, quoteId);
+    return downloadSpeech(project, quoteId);
+  }
+
+  async function downloadSpeech(project, quoteId) {
     const directory = join(projectDirectory(workDir, project), 'assets', 'voice');
     const filename = quoteId + '.mp3';
     const target = join(directory, filename);
@@ -117,7 +140,7 @@ export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
         const temporary = target + '.' + randomUUID();
         try {
           await downloadFile(api, receipt.result.audioUrl, temporary, 64 * 1024 ** 2);
-          const { streams } = await probeMedia(temporary);
+          const { streams } = await probe(temporary);
           if (!streams.some(stream => stream.codec_type === 'audio')) throw new Error('合成结果没有音频轨。');
           await rename(temporary, target);
         } finally {
@@ -128,5 +151,26 @@ export function makeVoiceWorkflow({ api, workDir, persona, budget }) {
     });
   }
 
-  return { quote, execute, download };
+  async function previews({ project, samples }) {
+    const quotes = await Promise.all(samples.map(({ quoteId }) => speechQuote(project, quoteId)));
+    const text = quotes[0].input.text;
+    if (quotes.some(quote => quote.input.text !== text)) throw new Error('试听对比请让所有候选音色朗读同一句台词。');
+    const ids = quotes.map(quote => quote.input.reference_id ?? null);
+    if (new Set(ids).size !== ids.length) throw new Error('每个候选音色只需要一条试听。');
+    const directory = projectDirectory(workDir, project);
+    const results = [];
+    for (const [index, { title, quoteId }] of samples.entries()) {
+      const sample = { number: index + 1, title, voiceId: ids[index], quoteId };
+      try {
+        const { relativePath } = await downloadSpeech(project, quoteId);
+        const file = await projectAsset(directory, relativePath);
+        results.push({ ...sample, status: 'ready', file, relativePath });
+      } catch (error) {
+        results.push({ ...sample, status: 'unavailable', message: error.message });
+      }
+    }
+    return { text, samples: results };
+  }
+
+  return { quote, execute, download, previews };
 }
