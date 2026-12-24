@@ -24,13 +24,14 @@ jobs:
         run: |
           $wizard = Join-Path $PWD 'scripts/install-windows.ps1'
           & ([ScriptBlock]::Create([IO.File]::ReadAllText($wizard))) -Check
+          $installer = (Get-ChildItem -Filter '*.cmd' -File).FullName
           $env:KOUBO_WINDOWS_STATUS_DIR = Join-Path $env:RUNNER_TEMP ('koubo-' + [guid]::NewGuid())
           New-Item -ItemType Directory -Path $env:KOUBO_WINDOWS_STATUS_DIR | Out-Null
-          & '.\安装.cmd' --help
+          & $installer --help
           if ($LASTEXITCODE -ne 0 -or (Get-Content "$env:KOUBO_WINDOWS_STATUS_DIR/exit-code") -ne '0') {
             throw 'The Windows installer did not report success.'
           }
-          & '.\安装.cmd' --unknown-option
+          & $installer --unknown-option
           if ($LASTEXITCODE -eq 0 -or (Get-Content "$env:KOUBO_WINDOWS_STATUS_DIR/exit-code") -ne '1') {
             throw 'The Windows installer did not report failure.'
           }
