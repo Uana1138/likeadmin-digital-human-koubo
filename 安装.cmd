@@ -1,7 +1,25 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 chcp 65001 >nul
-pushd "%~dp0" || exit /b 1
+if not "%~1"=="" goto console
+
+set "KOUBO_WINDOWS_ROOT=%~dp0"
+if not exist "%~dp0scripts\install-windows.ps1" (
+  echo 找不到安装向导。请先解压整个 ZIP，再双击安装.cmd。
+  pause
+  exit /b 1
+)
+start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -STA -WindowStyle Hidden -Command "$ErrorActionPreference='Stop'; try { $script=Join-Path $env:KOUBO_WINDOWS_ROOT 'scripts/install-windows.ps1'; & ([ScriptBlock]::Create([IO.File]::ReadAllText($script))) -Root $env:KOUBO_WINDOWS_ROOT } catch { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show(('安装向导无法打开。请确认发布包已完整解压。'+[Environment]::NewLine+$_.Exception.Message),'LikeAdmin 数字人口播') }"
+if errorlevel 1 (
+  echo 无法启动图形向导，请确认 Windows PowerShell 可用。
+  pause
+  exit /b 1
+)
+exit /b 0
+
+:console
+pushd "%~dp0" || goto cannot_open
+if defined KOUBO_WINDOWS_STATUS_DIR title LikeAdmin 安装与密钥输入
 if not defined KOUBO_CONFIG_DIR set "KOUBO_CONFIG_DIR=%USERPROFILE%\.config\likeadmin-koubo"
 
 if /i not "%PROCESSOR_ARCHITECTURE%"=="AMD64" if /i not "%PROCESSOR_ARCHITEW6432%"=="AMD64" (
@@ -29,5 +47,16 @@ goto done
 set "RESULT=1"
 :done
 popd
-if "%~1"=="" pause
+goto report
+:cannot_open
+echo 无法打开安装目录，请解压完整发布包后重试。
+set "RESULT=1"
+:report
+if not defined KOUBO_WINDOWS_STATUS_DIR exit /b %RESULT%
+if "%RESULT%"=="0" (
+  echo 安装成功。请回到安装向导查看使用方法。
+) else (
+  echo 安装未完成。请查看上面的原因，在安装向导里重试。
+)
+if exist "%KOUBO_WINDOWS_STATUS_DIR%\." >"%KOUBO_WINDOWS_STATUS_DIR%\exit-code" echo %RESULT%
 exit /b %RESULT%

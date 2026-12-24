@@ -43,7 +43,7 @@ const segment = z.object({
 });
 
 export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local, personaFile, voice, production, assets, photoUpload, budget, getOutput = path => path }) {
-  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.0' }, {
+  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.1' }, {
     instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。用户问包装效果时，调用 likeadmin_packaging_gallery 发图。指定组件和台词卡点时，用 likeadmin_packaging_plan 保存。用户已经明确的设置直接沿用。使用本人 LikeAdmin 账号。先报价并取得确认，再生成、下载和本机渲染。',
   });
   function register(name, description, inputSchema, action, readOnlyHint = false) {

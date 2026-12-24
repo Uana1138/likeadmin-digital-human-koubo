@@ -69,10 +69,15 @@ function hasAgent(name) {
   }
 }
 
+function useInstalledAgentPath(profile) {
+  const bin = join(profile, 'agents', 'node_modules', '.bin');
+  process.env.PATH = [bin, process.env.PATH].filter(Boolean).join(delimiter);
+}
+
 function prepareAgent(name, profile) {
   if (name === 'workbuddy') return;
   const directory = join(profile, 'agents');
-  process.env.PATH = [join(directory, 'node_modules', '.bin'), process.env.PATH].filter(Boolean).join(delimiter);
+  useInstalledAgentPath(profile);
   if (hasAgent(name)) {
     console.log(`已找到 ${agents[name].name}。`);
     return;
@@ -88,7 +93,10 @@ function prepareAgent(name, profile) {
 
 async function main() {
   const { values } = parseArgs({
-    options: { agent: { type: 'string' }, project: { type: 'string' }, 'no-launch': { type: 'boolean' }, help: { type: 'boolean' } },
+    options: {
+      agent: { type: 'string' }, project: { type: 'string' }, help: { type: 'boolean' },
+      'no-launch': { type: 'boolean' }, 'enter-key': { type: 'boolean' }, 'open-agent': { type: 'string' },
+    },
   });
   if (values.help) {
     console.log('用法：运行本系统的安装入口，或 node scripts/setup.mjs [--agent codex|claude|openclaw|workbuddy] [--project 目录] [--no-launch]');
@@ -99,6 +107,14 @@ async function main() {
   }
   const project = values.project ? resolve(values.project) : undefined;
   const profile = localConfigDir();
+  const client = values['open-agent'];
+  if (client !== undefined) {
+    if (!['codex', 'claude'].includes(client)) throw new Error('可打开 Codex 或 Claude Code。');
+    localEnvironment();
+    useInstalledAgentPath(profile);
+    runAgentCommand(agents[client].command, [], { cwd: project || resolve(process.env.KOUBO_WORK_DIR || join(profile, 'projects')) });
+    return;
+  }
   const application = await storedApplication(profile);
   if (application !== root) {
     const argumentsForApp = [join(application, 'scripts', 'setup.mjs'), ...process.argv.slice(2)];
@@ -117,7 +133,7 @@ async function main() {
   await mkdir(projects, { recursive: true, mode: 0o700 });
   const runtimeEnv = { KOUBO_WORK_DIR: projects };
   await installAgent(name, {
-    project, runtimeEnv,
+    project, runtimeEnv, enterKey: values['enter-key'],
     prepare: async () => {
       prepareAgent(name, profile);
       await setupMedia({ auto: true });

@@ -51,17 +51,24 @@ async function installDeps() {
   }
 }
 
-async function readKey() {
-  const fromEnv = process.env.LIKEADMIN_API_KEY?.trim();
-  if (fromEnv) return fromEnv;
-  const saved = (await localJson(credentials)).apiKey;
-  if (typeof saved === 'string' && saved.trim()) return saved.trim();
-  if (!process.stdin.isTTY) throw new Error('请从交互终端运行，或在进程环境提供 LIKEADMIN_API_KEY。');
+async function readKey(enterKey) {
+  if (!enterKey) {
+    const fromEnv = process.env.LIKEADMIN_API_KEY?.trim();
+    if (fromEnv) return fromEnv;
+    const saved = (await localJson(credentials)).apiKey;
+    if (typeof saved === 'string' && saved.trim()) return saved.trim();
+  }
+  if (!process.stdin.isTTY) throw new Error('请在本机终端运行安装程序，以便输入密钥。');
   const sink = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const input = createInterface({ input: process.stdin, output: sink, terminal: true, historySize: 0 });
-  process.stderr.write('请粘贴你自己的 LikeAdmin API Key（输入不显示），然后回车：');
+  const controller = new AbortController();
+  input.once('close', () => controller.abort());
+  process.stderr.write('现在粘贴或键入 LikeAdmin API Key（屏幕不显示字符），然后按回车：');
   try {
-    return (await input.question('')).trim();
+    return (await input.question('', { signal: controller.signal })).trim();
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('密钥输入已取消，可重新运行安装。');
+    throw error;
   } finally {
     input.close();
     process.stderr.write('\n');
@@ -188,8 +195,8 @@ export async function installAgent(name, wizard) {
   const project = wizard?.project || (args.length ? resolve(args[1]) : null);
   const agent = agents[name];
   if (!project && !wizard) runAgentCommand(agent.command, ['--version']);
-  const apiKey = await readKey();
-  if (!apiKey || /\s/.test(apiKey)) throw new Error('未收到有效格式的 LikeAdmin API Key。');
+  const apiKey = await readKey(wizard?.enterKey);
+  if (!apiKey || /\s/.test(apiKey)) throw new Error('密钥不能为空或包含空格。请从算力超市重新复制完整的 API Key。');
   const account = await makeLikeAdmin({ key: apiKey }).account();
   if (wizard) {
     console.log('LikeAdmin Key 验证通过，正在准备本机环境。');

@@ -40,7 +40,7 @@
 
 ### 1. 下载并解压项目
 
-从 GitHub Releases 下载 `likeadmin-koubo-v0.10.0.zip`，完整解压后打开 `likeadmin-koubo` 目录。个人使用可以直接在本机安装。团队已有 MCP 地址时，参见 [远程接入指南](REMOTE.md)。
+在 Releases 的 Assets 中下载 `likeadmin-koubo-v*.zip`，完整解压后打开 `likeadmin-koubo` 目录。个人使用可以直接在本机安装。 [下载最新发布包](https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest) · [远程接入指南](REMOTE.md)
 
 ### 2. 把 Skill 安装到你使用的 Agent
 
@@ -49,10 +49,19 @@
 | 系统 | 安装向导 |
 | --- | --- |
 | macOS | 双击 `安装.command` |
-| Windows x64 | 双击 `安装.cmd`。桌面完整流程待真机验收 |
+| Windows x64 | 双击 `安装.cmd`，在图形向导中选择 Agent |
 | Linux x64 或 ARM64 | 在解压目录打开终端，运行 `sh ./install.sh` |
 
-也可以在 **macOS 或 Linux** 的解压目录按客户端选择下方命令。Windows 可双击向导选择客户端。
+**Windows 图形向导**
+
+1. 双击解压目录中的 `安装.cmd`，选 **Codex** 或 **Claude Code**。
+2. 第一次使用就点「打开算力超市注册或创建密钥」。登录后，在「个人中心 → API 密钥」创建并复制密钥。手头已有密钥时，直接点「已有密钥，直接去输入」。
+3. 在新开的终端看到密钥提示后，粘贴或键入密钥并按回车。输入时屏幕上不会显示字符。向导会验证密钥并安装依赖。安装失败时终端会保留错误，按提示处理后可以在向导中重试。
+4. 看到「安装成功」后，打开所选 Agent 的新会话，或点向导中的「打开 Codex 命令行」或「打开 Claude Code 命令行」。复制向导给出的试用提示词，粘贴到 Agent 的聊天框发送。
+
+**Windows 真机待测。** v0.10.1 已检查向导脚本、状态切换和模拟密钥输入。双击启动、终端粘贴密钥和在 Agent 新会话中首次使用仍待 Windows 真机验收。
+
+也可以在 **macOS 或 Linux** 的解压目录按客户端选择下方命令。
 
 **Codex**
 

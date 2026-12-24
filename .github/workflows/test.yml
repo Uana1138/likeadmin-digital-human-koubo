@@ -20,8 +20,21 @@ jobs:
       - run: npm test
       - name: Check Windows installer entry
         if: runner.os == 'Windows'
-        shell: cmd
-        run: call "安装.cmd" --help
+        shell: powershell
+        run: |
+          $wizard = Join-Path $PWD 'scripts/install-windows.ps1'
+          & ([ScriptBlock]::Create([IO.File]::ReadAllText($wizard))) -Check
+          $env:KOUBO_WINDOWS_STATUS_DIR = Join-Path $env:RUNNER_TEMP ('koubo-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Path $env:KOUBO_WINDOWS_STATUS_DIR | Out-Null
+          & '.\安装.cmd' --help
+          if ($LASTEXITCODE -ne 0 -or (Get-Content "$env:KOUBO_WINDOWS_STATUS_DIR/exit-code") -ne '0') {
+            throw 'The Windows installer did not report success.'
+          }
+          & '.\安装.cmd' --unknown-option
+          if ($LASTEXITCODE -eq 0 -or (Get-Content "$env:KOUBO_WINDOWS_STATUS_DIR/exit-code") -ne '1') {
+            throw 'The Windows installer did not report failure.'
+          }
+          exit 0
       - name: Check POSIX installer entry
         if: runner.os != 'Windows'
         run: sh ./install.sh --help
