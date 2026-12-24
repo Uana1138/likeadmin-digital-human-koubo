@@ -18,6 +18,8 @@
 
 [成片演示](#演示) · [快速安装](#快速安装) · [创作流程](#创作流程) · [远程 MCP](REMOTE.md)
 
+**v0.10.3** 增加音色克隆、已有音色复用和试听选择。先试听同一句台词，再选声音做试拍。 [查看新版安装包与发布说明](https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/tag/v0.10.3)
+
 ![LikeAdmin 数字人口播的两位模板主播，林青与 Alex 在工作室同框](skills/digital-human-koubo/assets/examples/template-hosts.png)
 
 > 「双语接力」实测约 8.4 秒。女主播林青中文开场，男主播 Alex 英语接棒。每段分别配音和生成，由本机剪成双行字幕成片并加入开头封面。首次生成实扣 **26.70 LikeAdmin 积分**，这是该条样片的历史账单。
@@ -110,13 +112,13 @@ sh ./install.sh --agent claude --no-launch
 **Codex** 输入这一行。
 
 ```text
-$likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片。先报价，等我确认后试拍。
+$likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片和声音。如果有多个已有音色，先报试听价格，等我确认后发样音。选定音色后再报价试拍。
 ```
 
 **Claude Code** 输入这一行。
 
 ```text
-/likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片。先报价，等我确认后试拍。
+/likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片和声音。如果有多个已有音色，先报试听价格，等我确认后发样音。选定音色后再报价试拍。
 ```
 
 如果风格还没定，Agent 会发两张预览图并说明推荐理由。比如同一个「一张照片做口播」的主题，想做短视频可选 **B 快节奏花字**，想完整讲操作可选 **D 逐步教程**。你已经说清楚的画幅、风格或文案方式，Agent 会直接沿用。 [查看五种风格预览](skills/digital-human-koubo/assets/styles/)
@@ -205,6 +207,9 @@ node scripts/setup-media.mjs --check
 已有工具时，可按 [配置示例](.env.example) 指定可执行文件和模型路径。Linux 如果提示缺 Chromium 的系统库，按 [Playwright 的系统依赖说明](https://playwright.dev/python/docs/browsers#install-system-dependencies) 安装后重新检查。Linux 也可通过 `KOUBO_CHROME` 指向本机系统安装的 Chromium。
 
 ## 验证
+
+v0.10.3 用已有克隆音色和平台默认音色合成了同一句试听，并复用选中的默认音色完成 MAX 试拍。Codex 会话验证了试听和选定后的提交，Claude Code 通过本机测试网关联调并用 MP3 链接试听。Windows 图形向导仍待真机验收。进阶剪辑已通过 A 至 E 五种模板的本机导出检查。
+
 
 v0.10.0 已完成 Codex 和 Claude Code 的项目级升级回归，复用既有片段验证了普通竖屏、双语接力和约两分钟长片导出。Windows 桌面装机到出片仍待真机验收。Wan 3.0 和 OmniHuman 已核对模型参数及报价，实际付费生成待验收。
 

@@ -44,7 +44,7 @@ const segment = z.object({
 });
 
 export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local, personaFile, voice, production, assets, photoUpload, budget, updates, getOutput = path => path }) {
-  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.2' }, {
+  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.3' }, {
     instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。' +
       (local && production ? '定稿保存后，用 likeadmin_edit_plan 把所选风格安排到每段。' : '') +
       (local && voice ? '生成口播前请用户选音色：平台默认、从账号已有音色中选、或选本机录音新克隆。已明确的选择直接沿用。账号已有克隆音色时仍可继续新建。' : '') +
