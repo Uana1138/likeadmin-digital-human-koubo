@@ -1,0 +1,335 @@
+{
+  "file": "gallery.jpg",
+  "groups": {
+    "开场": {
+      "file": "opening.jpg",
+      "examples": [
+        "TeaserColdOpen",
+        "ColdOpenFreeze",
+        "SearchTyping",
+        "NumberSpike",
+        "SlamText",
+        "WordStack",
+        "TornStrip",
+        "TextBehind"
+      ]
+    },
+    "证据": {
+      "file": "evidence.jpg",
+      "examples": [
+        "EvidenceCard",
+        "DocFocus",
+        "SourceDoc",
+        "Counter",
+        "Odometer",
+        "GlassPanel",
+        "SpecCard",
+        "Charts",
+        "ArchiveCards",
+        "MapRoute",
+        "CompareWipe",
+        "PaperCollage"
+      ]
+    },
+    "教程": {
+      "file": "tutorial.jpg",
+      "examples": [
+        "ProgressTracker",
+        "ProgressChapters",
+        "ZoomFocus",
+        "HandDraw",
+        "CalloutLeader",
+        "RecapBoard",
+        "Highlight",
+        "FreezeFrame"
+      ]
+    },
+    "人物": {
+      "file": "hosts.jpg",
+      "examples": [
+        "LowerThird",
+        "TypedNameTag",
+        "NamePlate",
+        "HostFloaters",
+        "PunchInHost",
+        "ReviewCards",
+        "MemeWindow"
+      ]
+    },
+    "节奏": {
+      "file": "rhythm.jpg",
+      "examples": [
+        "RetentionCaption",
+        "KeywordStack",
+        "Danmaku",
+        "ReactionPop",
+        "PollPop",
+        "GlitchInterstitial",
+        "TiltAside",
+        "ChapterCard"
+      ]
+    }
+  },
+  "entries": {
+    "TeaserColdOpen": {
+      "sample": "TeaserColdOpen",
+      "label": "片头快闪",
+      "group": "开场"
+    },
+    "ColdOpenFreeze": {
+      "sample": "ColdOpenFreeze",
+      "label": "开场定格",
+      "group": "开场"
+    },
+    "SearchTyping": {
+      "sample": "SearchTyping",
+      "label": "搜索框打字",
+      "group": "开场"
+    },
+    "NumberSpike": {
+      "sample": "NumberSpike",
+      "label": "数字钩子",
+      "group": "开场"
+    },
+    "SlamText": {
+      "sample": "SlamText",
+      "label": "开场砸字",
+      "group": "开场"
+    },
+    "WordStack": {
+      "sample": "WordStack",
+      "label": "逐词堆叠",
+      "group": "开场"
+    },
+    "TornStrip": {
+      "sample": "TornStrip",
+      "label": "纸条标注",
+      "group": "开场"
+    },
+    "TextBehind": {
+      "sample": "TextBehind",
+      "label": "景深字",
+      "group": "开场"
+    },
+    "EvidenceCard": {
+      "sample": "EvidenceCard",
+      "label": "证据卡",
+      "group": "证据"
+    },
+    "DocFocus": {
+      "sample": "DocFocus",
+      "label": "文档聚焦",
+      "group": "证据"
+    },
+    "SourceDoc": {
+      "sample": "SourceDoc",
+      "label": "来源文档",
+      "group": "证据"
+    },
+    "Counter": {
+      "sample": "Counter",
+      "label": "数字滚动",
+      "group": "证据"
+    },
+    "Odometer": {
+      "sample": "Odometer",
+      "label": "里程表数字",
+      "group": "证据"
+    },
+    "GlassPanel": {
+      "sample": "GlassPanel",
+      "label": "参数面板",
+      "group": "证据"
+    },
+    "SpecCard": {
+      "sample": "SpecCard",
+      "label": "参数卡",
+      "group": "证据"
+    },
+    "Charts": {
+      "sample": "Charts",
+      "label": "对比与趋势图",
+      "group": "证据"
+    },
+    "ArchiveCards": {
+      "sample": "ArchiveCards",
+      "label": "史料卡",
+      "group": "证据"
+    },
+    "MapRoute": {
+      "sample": "MapRoute",
+      "label": "地图路线",
+      "group": "证据"
+    },
+    "CompareWipe": {
+      "sample": "CompareWipe",
+      "label": "画面擦除对比",
+      "group": "证据"
+    },
+    "PaperCollage": {
+      "sample": "PaperCollage",
+      "label": "照片拼贴",
+      "group": "证据"
+    },
+    "ProgressTracker": {
+      "sample": "ProgressTracker",
+      "label": "步骤进度",
+      "group": "教程"
+    },
+    "ProgressChapters": {
+      "sample": "ProgressChapters",
+      "label": "章节进度",
+      "group": "教程"
+    },
+    "ZoomFocus": {
+      "sample": "ZoomFocus",
+      "label": "操作区聚焦",
+      "group": "教程"
+    },
+    "HandDraw": {
+      "sample": "HandDraw",
+      "label": "手绘圈注",
+      "group": "教程"
+    },
+    "CalloutLeader": {
+      "sample": "CalloutLeader",
+      "label": "气泡与引导线",
+      "group": "教程"
+    },
+    "RecapBoard": {
+      "sample": "RecapBoard",
+      "label": "复盘卡",
+      "group": "教程"
+    },
+    "Highlight": {
+      "sample": "Highlight",
+      "label": "文字划重点",
+      "group": "教程"
+    },
+    "FreezeFrame": {
+      "sample": "FreezeFrame",
+      "label": "暂停讲解",
+      "group": "教程"
+    },
+    "LowerThird": {
+      "sample": "LowerThird",
+      "label": "人名条",
+      "group": "人物"
+    },
+    "TypedNameTag": {
+      "sample": "TypedNameTag",
+      "label": "打字名牌",
+      "group": "人物"
+    },
+    "NamePlate": {
+      "sample": "NamePlate",
+      "label": "人物卡",
+      "group": "人物"
+    },
+    "HostFloaters": {
+      "sample": "HostFloaters",
+      "label": "主播浮窗",
+      "group": "人物"
+    },
+    "PunchInHost": {
+      "sample": "PunchInHost",
+      "label": "推近切镜",
+      "group": "人物"
+    },
+    "ReviewCards": {
+      "sample": "ReviewCards",
+      "label": "评价卡",
+      "group": "人物"
+    },
+    "MemeWindow": {
+      "sample": "MemeWindow",
+      "label": "反应小窗",
+      "group": "人物"
+    },
+    "RetentionCaption": {
+      "sample": "RetentionCaption",
+      "label": "重点字弹出",
+      "group": "节奏"
+    },
+    "KeywordStack": {
+      "sample": "KeywordStack",
+      "label": "关键词层叠",
+      "group": "节奏"
+    },
+    "Danmaku": {
+      "sample": "Danmaku",
+      "label": "弹幕",
+      "group": "节奏"
+    },
+    "ReactionPop": {
+      "sample": "ReactionPop",
+      "label": "反应贴纸",
+      "group": "节奏"
+    },
+    "PollPop": {
+      "sample": "PollPop",
+      "label": "互动题",
+      "group": "节奏"
+    },
+    "GlitchInterstitial": {
+      "sample": "GlitchInterstitial",
+      "label": "插屏转场",
+      "group": "节奏"
+    },
+    "TiltAside": {
+      "sample": "TiltAside",
+      "label": "侧倾短句",
+      "group": "节奏"
+    },
+    "ChapterCard": {
+      "sample": "ChapterCard",
+      "label": "章节卡",
+      "group": "节奏"
+    },
+    "SourceTag": {
+      "sample": "LowerThird",
+      "label": "SourceTag",
+      "group": "人物"
+    },
+    "Countdown": {
+      "sample": "Counter",
+      "label": "Countdown",
+      "group": "证据"
+    },
+    "LineDraw": {
+      "sample": "Charts",
+      "label": "LineDraw",
+      "group": "证据"
+    },
+    "BarCompare": {
+      "sample": "Charts",
+      "label": "BarCompare",
+      "group": "证据"
+    },
+    "CalloutPill": {
+      "sample": "CalloutLeader",
+      "label": "CalloutPill",
+      "group": "教程"
+    },
+    "LeaderLabel": {
+      "sample": "CalloutLeader",
+      "label": "LeaderLabel",
+      "group": "教程"
+    },
+    "Aside": {
+      "sample": "TiltAside",
+      "label": "Aside",
+      "group": "节奏"
+    },
+    "TiltLine": {
+      "sample": "TiltAside",
+      "label": "TiltLine",
+      "group": "节奏"
+    },
+    "GhostWord": {
+      "sample": "SlamText",
+      "label": "GhostWord",
+      "group": "开场"
+    }
+  }
+}

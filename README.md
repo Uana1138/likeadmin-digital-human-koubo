@@ -1,0 +1,171 @@
+<h1 align="center">LikeAdmin 数字人口播</h1>
+
+<p align="center"><strong>选一张照片，给一段原稿或一个主题，在 Agent 里做成带字幕和封面的口播。</strong><br>用自己的 LikeAdmin API Key 生成配音和数字人，字幕、剪辑与封面在本机完成。</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/License-MIT-444444"></a>
+  <a href="skills/digital-human-koubo/SKILL.md"><img alt="口播 Agent Skill" src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-d97624"></a>
+  <a href="https://api.likeadmin.cn/"><img alt="LikeAdmin API" src="https://img.shields.io/badge/Avatar-LikeAdmin%20API-168061"></a>
+  <a href="#创作流程"><img alt="本机 Remotion 剪辑" src="https://img.shields.io/badge/Local%20Edit-Remotion-2877be"></a>
+</p>
+
+[成片演示](#演示) · [快速安装](#快速安装) · [创作流程](#创作流程) · [远程 MCP](REMOTE.md)
+
+![LikeAdmin 数字人口播的两位模板主播，林青与 Alex 在工作室同框](skills/digital-human-koubo/assets/examples/template-hosts.png)
+
+> 「双语接力」实测约 8.4 秒。女主播林青中文开场，男主播 Alex 英语接棒。每段分别配音和生成，由本机剪成双行字幕成片并加入开头封面。首次生成实扣 **26.70 LikeAdmin 积分**，这是该条样片的历史账单。
+
+## 演示
+
+| 双主播双语接力 | 快节奏花字口播 | 分步骤教程 |
+| --- | --- | --- |
+| [<img src="skills/digital-human-koubo/assets/examples/bilingual-preview.gif" width="280" alt="林青和 Alex 的双语成片动图">](skills/digital-human-koubo/assets/examples/bilingual-demo.jpg) | [<img src="skills/digital-human-koubo/assets/styles/B_huazi_koubo.jpg" width="140" alt="Alex 的竖屏花字样式预览">](skills/digital-human-koubo/assets/styles/B_huazi_koubo.jpg) | [<img src="skills/digital-human-koubo/assets/examples/tutorial-preview.jpg" width="280" alt="林青在分步骤教程测试里的主播小窗">](skills/digital-human-koubo/assets/examples/tutorial-preview.jpg) |
+| E 风格 · 16:9 · 真实双语成片。点击动图看封面和接棒抽帧。 | B 风格 · 9:16 · 模板预览。展示竖屏构图和重点花字。 | D 风格 · 16:9 · 复用已有片段拼成 32 段，验证约 2 分 07 秒长片的步骤排版、字幕和同步。 |
+
+## 能做什么
+
+| 你想做 | 能做成什么 |
+| --- | --- |
+| **普通短视频口播** | 用一张照片讲解产品、观点或故事。B 风格适合竖屏和重点花字 |
+| **产品发布解读** | 讲新品卖点、参数和使用场景。C 风格可放产品截图或演示 |
+| **分步骤教程** | 把操作拆成几步，搭配步骤提示、截图或录屏和主播小窗。选 D |
+| **财经科技解说** | 用主播讲数据、图表和行业要点，画面可配资料和空镜。选 A |
+| **双主播或双语接力** | 给每位主播分配照片、音色和台词。E 风格支持主播切换和中外文双行字幕 |
+
+需要更多素材时，还可以按次报价生成角色四视图、场景图，或加入自己的截图、录屏和包装卡片。
+
+文案可以**贴原稿逐字读**、请 Agent **润色已有稿件**，也可以**只给主题让它策划**。画幅单独选 `9:16`、`16:9` 或 `3:4`，支持多选。时长可以留空，按定稿的自然朗读时长走。
+
+## 快速安装
+
+### 1. 下载并解压项目
+
+从 GitHub Releases 下载 `likeadmin-koubo-v0.10.0.zip`，完整解压后打开 `likeadmin-koubo` 目录。个人使用可以直接在本机安装。团队已有 MCP 地址时，参见 [远程接入指南](REMOTE.md)。
+
+### 2. 把 Skill 安装到你使用的 Agent
+
+最简单的方法是运行安装向导，在菜单里选 **Codex** 或 **Claude Code**。它会检查依赖，把口播 Skill 安装到所选 Agent 的技能目录，并注册本机 MCP。
+
+| 系统 | 安装向导 |
+| --- | --- |
+| macOS | 双击 `安装.command` |
+| Windows x64 | 双击 `安装.cmd`。桌面完整流程待真机验收 |
+| Linux x64 或 ARM64 | 在解压目录打开终端，运行 `sh ./install.sh` |
+
+也可以在 **macOS 或 Linux** 的解压目录按客户端选择下方命令。Windows 可双击向导选择客户端。
+
+**Codex**
+
+```sh
+sh ./install.sh --agent codex --no-launch
+```
+
+**Claude Code**
+
+```sh
+sh ./install.sh --agent claude --no-launch
+```
+
+已经在 Agent 里工作的话，可以这样请它帮忙安装。
+
+> 请在这台电脑上安装 LikeAdmin 口播 Skill。我已解压发布包，目录是「填写实际路径」。请检查目录并按 README 给当前 Agent 安装和注册本机 MCP。安装需要 API Key 时，让我在终端向导里输入。
+
+### 3. 填自己的 LikeAdmin Key，打开新会话
+
+到算力超市个人中心的「API 密钥」创建 Key。第一次安装时在向导终端粘贴，输入时会隐藏。向导会验证连接并补齐工具，首次下载依赖需要联网。Agent 首次启动若要求登录，使用自己的 Codex 或 Claude 账号。 [打开算力超市](https://api.likeadmin.cn/)
+
+安装完成后打开所选 Agent 的新会话，复制对应的一行。
+
+**Codex** 输入这一行。
+
+```text
+$likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片。先报价，等我确认后试拍。
+```
+
+**Claude Code** 输入这一行。
+
+```text
+/likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播」的 9:16 竖屏视频。先拟稿、推荐两种风格并发预览图。我会选本地照片。先报价，等我确认后试拍。
+```
+
+如果风格还没定，Agent 会发两张预览图并说明推荐理由。比如同一个「一张照片做口播」的主题，想做短视频可选 **B 快节奏花字**，想完整讲操作可选 **D 逐步教程**。你已经说清楚的画幅、风格或文案方式，Agent 会直接沿用。 [查看五种风格预览](skills/digital-human-koubo/assets/styles/)
+
+## 创作流程
+
+1. **给素材。** 用有权使用的正脸照，支持 JPG、PNG 和 WebP。可以让 Agent 打开本机选图窗口，或者给它照片的完整路径。确认后照片才会传给 LikeAdmin。已有录音可以直接驱动口型，已有音色可以复用来配音。要克隆新音色，另准备一段授权录音。
+2. **看报价和试拍。** Agent 给出段数、预计时长和积分。确认报价后先做第一段。看试拍时检查人像、发音和口型，并核对台词。通过后再继续，发现问题可以只重做对应段落。
+3. **收成片。** Agent 会把通过检查的片段在本机剪好。它会告诉你成片和封面的位置。默认 MP4 开头展示约半秒封面，JPG 也会单独保存。想换封面时，可以让 Agent 发候选帧，再选一帧重新导出。
+
+查看风格图、查询余额和报价无需积分。新配音、新克隆音色和数字人生成按 LikeAdmin 实时报价，从使用者自己的账号扣费。有预算上限就提前告诉 Agent。已有录音驱动的普通口播适合按预算出片。
+
+### 包装与本机后期
+
+默认使用所选风格的包装预设。想选包装时，可以对 Agent 说「把包装图鉴发给我看」或「当第二段说到『共享进度』时，加一个提示气泡」。卡点使用本机对齐结果。给了绝对秒数也可直接用。
+
+也可在终端运行 `node scripts/upload-photo.mjs` 打开选图窗口，或给命令传入带引号的照片路径。支持 JPG、PNG、WebP。官方临时上传免模型调用费，链接最长有效 24 小时，可能提前回收。跨项目可从本机原照重新上传。新角色可以用 GPT Image 2.6 做四视图。新克隆音色需要原始录音。 [LikeAdmin 临时上传接口](https://github.com/likeadmin-hub/likeadmin-market-skills/blob/0577e4f922993619fc1b2cf546b821333fb3e841/references/contracts/online-developer-docs/documents/0157-open-api-upload.md)
+
+可选的声音后期由 `likeadmin_audio_edits` 管理。用户授权的本机配乐会在人声出现时自动降低。音效可跟随包装或按字幕词触发。念错一处时可以用同音色的新配音修补单句，保留画面与其余声音。生成新配音前先确认报价。普通口播可直接使用原声。
+
+可选的纯图表财经长片 Skill 用 `node scripts/install-codex.mjs --finance` 安装。Cursor 可从项目内运行 `node scripts/setup-agents.mjs` 生成配置。其他 Agent 需要支持 Agent Skills、本机 STDIO MCP 和本机命令。 [平台能力对照](skills/digital-human-koubo/references/likeadmin-capabilities.md)
+
+## 项目积分上限
+
+先让 Agent 用 `likeadmin_budget` 登记项目总积分，把同一项目名用于场景图、配音和口播。提交时把未结算请求计入预留，平台任务账单核实后回填实扣。发现同一项目有已确认的实扣超出可控报价时，暂停该项目的后续付费提交。
+
+**全驱动、文案驱动等按最终用量浮动的请求无法保证硬上限。** 有项目上限时会直接拒绝这类提交。要按实扣继续，需要用户明确另行确认，且作品没有登记硬上限。录音驱动的图片数字人和按次固定档位可走预算流程。项目预算统计本机新版登记的任务。LikeAdmin 是结算源，本机无法修改历史账单或限制由别处发起的请求。 [LikeAdmin 定价](https://api.likeadmin.cn/pricing/)
+
+## 更多接入方式
+
+团队需要在服务器统一运行字幕、剪辑和封面时，参见 [远程 MCP 接入](REMOTE.md) 和 [宝塔部署步骤](BT-DEPLOY.md)。
+
+### 终端用户
+
+通过向导按项目安装时，可在启动命令后加 `--project <目录>`。Claude Code 首次打开该项目时按提示信任并启用项目 MCP。保留了独立安装命令 `node scripts/install-codex.mjs` 和 `node scripts/install-claude.mjs`，供已有本机工具的用户使用。 [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Claude Code MCP](https://code.claude.com/docs/en/mcp)
+
+### 其他 Agent（可选）
+
+- 已有 OpenClaw 时，在安装向导选 OpenClaw，或者在 Linux 运行 `sh install.sh --agent openclaw`。向导在本机安装 Skill 并注册 MCP。用 `openclaw mcp probe likeadmin-koubo-local` 检查工具，然后在新会话输入 `/likeadmin-koubo`。此入口仍需在可正常注册 MCP 的 OpenClaw 环境完成验收。 [OpenClaw MCP](https://docs.openclaw.ai/tools/mcp)
+- WorkBuddy 用户在同一个向导选择 WorkBuddy。用向导显示的 `mcp.json` 添加自定义连接器，再导入生成的 `likeadmin-koubo-skill.zip`。MCP 和作品保存在本机，配置读取你在向导中验证过的 Key。桌面端导入和出片待实测。 [WorkBuddy 连接器](https://open.workbuddy.cn/docs/connector) · [WorkBuddy 技能](https://open.workbuddy.cn/docs/skill)
+
+## 常见问题
+
+- **照片选择窗口没有弹出。** 把照片的完整路径发给 Agent。使用 WSL、SSH 或容器时，路径要能从 Agent 实际运行的系统读到。
+- **新会话里没有找到 Skill。** 重开安装时选的客户端，先请 Agent 用 LikeAdmin 查口播模式，确认 MCP 已连上。更多选项见 [快速安装](#快速安装)。
+- **找不到作品。** 请 Agent 发给你成片、封面和项目文件夹路径。如果仍在剪辑，就请它查询渲染进度。
+
+## 手动配置普通口播依赖
+
+安装向导会处理这一节。需要手动配置时，先准备 FFmpeg、ffprobe、Python 3.10+ 和 Whisper.cpp 1.8.2 或更新版本的 `whisper-cli`。这些命令需要能从终端运行。
+
+| 系统 | 系统依赖 |
+| --- | --- |
+| Windows 10/11 | 安装 [Python](https://www.python.org/downloads/windows/)，勾选加入 PATH。x64 在 PowerShell 运行 `winget install --id Gyan.FFmpeg -e`。ARM64 可下载 [FFmpeg 的 Win ARM64 GPL 构建](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/latest)，将其 `bin` 目录加入 PATH。从 [Whisper Releases](https://github.com/ggml-org/whisper.cpp/releases) 下载同架构的 Windows 压缩包，将包含 `whisper-cli.exe` 和 DLL 的目录加入 PATH，再重新打开 PowerShell。中文字体可使用微软雅黑。 |
+| Debian / Ubuntu | 运行 `sudo apt install ffmpeg python3 python3-venv fonts-noto-cjk`。从 [Whisper Releases](https://github.com/ggml-org/whisper.cpp/releases) 下载对应架构的 Ubuntu 压缩包，或参照 [CMake 步骤](https://github.com/ggml-org/whisper.cpp#quick-start) 构建。把包含 `whisper-cli` 的目录加入 PATH。桌面选图可另外安装 `zenity` 或 `kdialog`。 |
+| macOS | 使用 Homebrew 安装 `brew install ffmpeg python whisper.cpp`。 |
+
+Windows 可在系统搜索「编辑账户的环境变量」，打开用户变量中的 `Path`，选择「编辑 → 新建」后粘贴工具所在目录。也可以在项目目录把 `.env.example` 复制为 `.env`，用 `KOUBO_WHISPER=C:/tools/whisper/whisper-cli.exe` 这样的完整路径指定工具。
+
+在项目目录执行以下命令。初始化会下载 Chromium 和多语种字幕模型，并在 LikeAdmin 本机配置目录里准备 Python 环境。
+
+```sh
+node scripts/setup-media.mjs --auto
+node scripts/setup-media.mjs --check
+```
+
+已有工具时，可按 [配置示例](.env.example) 指定可执行文件和模型路径。Linux 如果提示缺 Chromium 的系统库，按 [Playwright 的系统依赖说明](https://playwright.dev/python/docs/browsers#install-system-dependencies) 安装后重新检查。Linux 也可通过 `KOUBO_CHROME` 指向本机系统安装的 Chromium。
+
+## 验证
+
+v0.10.0 已完成 Codex 和 Claude Code 的项目级升级回归，复用既有片段验证了普通竖屏、双语接力和约两分钟长片导出。Windows 桌面装机到出片仍待真机验收。Wan 3.0 和 OmniHuman 已核对模型参数及报价，实际付费生成待验收。
+
+v0.8 已通过 Codex App Server 和 Claude Code 的两图联调，验证 Skill 入口与 MCP 按推荐顺序返回两张 JPEG。Claude Code 使用本机模型测试网关。风格预览读取随包素材，费用为 0。
+
+v0.7 安装向导已从干净配置开始验证两条普通口播路径：macOS Apple Silicon 的 Codex，以及 Debian ARM64 容器中的 Claude Code。实测包含隐藏录入 LikeAdmin API Key、补齐本机依赖、从本机照片路径上传、下载、中文字幕和封面。验收复用已结算片段，新增费用为 0。Claude Code 联调使用本机模型测试网关。
+
+`npm test` 覆盖报价、语音提交、重复请求防护、状态、下载、本机选图、STDIO 和 HTTP MCP 连接及项目隔离。仓库已配置 Windows、Linux 和 macOS 的 GitHub Actions 测试矩阵。
+
+## 许可证与致谢
+
+代码与文档采用 MIT 许可证。演示人物和媒体的使用范围见 [LICENSE](LICENSE)、[NOTICE](NOTICE.md) 和 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+创作流程参考 digital-human-koubo 的风格预览、分段试拍和本机剪辑。 [参考项目](https://github.com/andyhuo520/digital-human-koubo) · [参考版本](https://github.com/andyhuo520/digital-human-koubo/tree/f661a6c047bb74ea306ef58aeb1d461a52c01871)
