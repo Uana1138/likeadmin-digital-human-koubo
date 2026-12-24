@@ -1,10 +1,11 @@
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import { HostVideo, ProjectTimeline, SceneAsset, reveal, type SceneProps } from './production-layout';
+import { DemoSequence, HostVideo, ProjectTimeline, SceneAsset, reveal, type SceneProps } from './production-layout';
 
 const TutorialStage: React.FC<SceneProps> = ({ scene, index, all, title }) => {
   const frame = useCurrentFrame();
-  const demonstration = scene.asset || scene.demo;
+  const structuredDemo = Boolean(scene.demoSteps?.length);
+  const demonstration = scene.asset || scene.demo || structuredDemo;
   const wood = '#d79b53';
   const chapters = all.length <= 5 ? all : all.slice(Math.max(0, Math.min(index - 2, all.length - 5)), Math.max(0, Math.min(index - 2, all.length - 5)) + 5);
   return (
@@ -22,7 +23,8 @@ const TutorialStage: React.FC<SceneProps> = ({ scene, index, all, title }) => {
         <div style={{ background: '#dce8e0', padding: '15px 23px', fontSize: 26, fontWeight: 750, color: '#23463a' }}>
           {demonstration ? '操作演示' : '操作步骤'} · {index + 1} / {all.length}
         </div>
-        {scene.asset ? <div style={{ position: 'absolute', inset: '60px 0 0', padding: 12 }}><SceneAsset path={scene.asset} /></div> :
+        {structuredDemo ? <div style={{ position: 'absolute', inset: '65px 12px 12px' }}><DemoSequence scene={scene} accent="#e7b367" /></div> :
+          scene.asset ? <div style={{ position: 'absolute', inset: '60px 0 0', padding: 12 }}><SceneAsset path={scene.asset} /></div> :
           scene.demo ? <pre style={{ color: '#cfeedd', background: '#133229', margin: 26, padding: 35, fontSize: 33,
             lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', height: 465, overflow: 'hidden' }}>
             {Array.from(scene.demo).slice(0, Math.max(0, frame - 3) * 4).join('')}

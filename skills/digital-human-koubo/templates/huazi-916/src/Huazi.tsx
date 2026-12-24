@@ -98,7 +98,7 @@ const Host: React.FC = () => {
 };
 
 /* ================= 顶部：标题 + 章节 + AI 标识 ================= */
-const CH = (ED.chapters ?? []).map((c, k) => ({ at: T(c.at), t: c.t, n: "①②③④⑤⑥⑦⑧⑨"[k] }));
+const CH = (ED.chapters ?? []).map((c, k) => ({ at: T(c.at), t: c.t, n: "①②③④⑤⑥⑦⑧⑨"[k] ?? String(k + 1) }));
 const TopBar: React.FC = () => {
   const f = useCurrentFrame();
   const t = f / FPS;

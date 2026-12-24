@@ -7,6 +7,7 @@ import { dimensions, nativeRatio, optionalJson, projectDirectory, styles, withLo
 import { saveAudioEdits } from './post-audio.mjs';
 import { operations } from './assets.mjs';
 import { components, packagingPlan } from './packaging.mjs';
+import { saveEditPlan } from './editing.mjs';
 
 const project = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/);
 const id = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,19}$/);
@@ -44,7 +45,9 @@ const segment = z.object({
 
 export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local, personaFile, voice, production, assets, photoUpload, budget, updates, getOutput = path => path }) {
   const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.2' }, {
-    instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。用户问包装效果时，调用 likeadmin_packaging_gallery 发图。指定组件和台词卡点时，用 likeadmin_packaging_plan 保存。用户已经明确的设置直接沿用。使用本人 LikeAdmin 账号。先报价并取得确认，再生成、下载和本机渲染。',
+    instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。' +
+      (local && production ? '定稿保存后，用 likeadmin_edit_plan 把所选风格安排到每段。' : '') +
+      '试拍阶段展示原始口型片段，确认后续拍、质检并按已保存风格本机出片。用户问包装效果时，调用 likeadmin_packaging_gallery 发图。先报价并取得用户确认，再提交付费任务。',
   });
   function register(name, description, inputSchema, action, readOnlyHint = false) {
     server.registerTool(name, { description, inputSchema, annotations: { readOnlyHint, destructiveHint: false } }, async args => {
@@ -141,8 +144,53 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
       music: localAsset.optional(),
     }, production.plan);
     if (local) {
+      const label = z.string().trim().min(1).max(80);
+      const dataPoint = z.object({ label, value: z.number().finite().nonnegative() });
+      const focus = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1),
+        w: z.number().positive().max(1), h: z.number().positive().max(1) })
+        .refine(box => box.x + box.w <= 1 && box.y + box.h <= 1, '聚焦框必须在截图之内。');
+      const wordCue = z.object({ word: label, occurrence: z.number().int().min(1).max(40).optional() }).optional();
+      const mathPart = z.object({ text: z.string().trim().min(1).max(24), cue: wordCue });
+      const math = z.discriminatedUnion('mode', [
+        z.object({ mode: z.literal('formula'), terms: z.array(mathPart.extend({ label: z.string().trim().min(1).max(28),
+          op: z.enum(['+', '−', '×', '÷', '=', '→']).optional() })).min(2).max(4) }),
+        z.object({ mode: z.literal('calculation'), parts: z.array(mathPart).min(2).max(6),
+          result: mathPart, note: mathPart.optional() }),
+      ]);
+      const demoStep = { label, cue: wordCue };
+      const demoSteps = z.array(z.discriminatedUnion('mode', [
+        z.object({ ...demoStep, mode: z.literal('code'), text: z.string().trim().min(1).max(900) }),
+        z.object({ ...demoStep, mode: z.literal('asset'), asset: localAsset, focus: focus.optional(), videoFrom: z.number().min(0).max(3600).optional() }),
+        z.object({ ...demoStep, mode: z.literal('diagram'), nodes: z.array(z.string().trim().min(1).max(44)).min(2).max(4) }),
+      ])).min(1).max(6);
+      register('likeadmin_edit_plan', '保存或读取定稿的逐段剪辑方案。长片可用 chapters 登记每章的起始段，返回各章段落和每批最多十段的清单。E 可用 order 设置播出顺序。C、D、E 的 montage 可引用本项目已有片段做开场或回顾。anchor 使用台词里的词，asset 使用项目内文件。只传项目名读取方案。', {
+        project,
+        order: z.array(id).min(1).max(100).nullable().optional(),
+        chapters: z.array(z.object({ start: id, title: label })).min(1).max(40).nullable().optional(),
+        sections: z.array(z.object({
+          id, heading: label.optional(), bullets: z.array(z.string().trim().min(1).max(110)).max(5).optional(),
+          kind: z.enum(['intro', 'chapter', 'evidence', 'demo', 'recap']).optional(),
+          anchor: label.nullable().optional(), anchorOccurrence: z.number().int().min(1).max(40).optional(),
+          asset: localAsset.nullable().optional(), compareAsset: localAsset.nullable().optional(),
+          assetNeed: z.string().trim().min(1).max(200).nullable().optional(), source: label.optional(),
+          callout: label.optional(), demo: z.string().trim().min(1).max(600).optional(),
+          figures: z.array(dataPoint).min(2).max(4).optional(), trend: z.array(dataPoint).min(2).max(6).optional(),
+          unit: z.string().trim().min(1).max(12).optional(), place: label.optional(), preview: z.boolean().optional(),
+          focus: focus.optional(),
+          route: z.array(z.object({ name: label, lon: z.number().min(-180).max(180), lat: z.number().min(-85).max(85) })).min(2).max(5).optional(),
+          cutout: localAsset.regex(/\.(?:webm|mov)$/i).nullable().optional(), cutoutOffset: z.number().min(0).max(600).optional(),
+          math: math.nullable().optional(), demoSteps: demoSteps.nullable().optional(),
+          saleBeats: z.array(z.object({
+            kind: z.enum(['hook', 'question', 'benefit', 'offer', 'compare', 'action']), text: label, cue: wordCue,
+            original: z.string().trim().min(1).max(22).optional(),
+          })).min(1).max(7).nullable().optional(),
+          presentation: z.enum(['relay', 'full', 'scene']).optional(),
+          montage: z.array(z.object({ segment: id, label: label.optional(), offset: z.number().min(0).max(15).optional(),
+            seconds: z.number().min(.2).max(3) })).min(1).max(8).nullable().optional(),
+        })).min(1).max(100).optional(),
+      }, args => saveEditPlan(workDir, args));
       const cue = z.union([z.number().nonnegative(), z.string().max(180)]).optional();
-      register('likeadmin_packaging_plan', '设置本机包装。默认叠加风格预设，可替换或移除默认组件。at、until 及嵌套时间字段可用秒数或「s2:关键词」。optionsJson 填组件参数的 JSON 对象字符串，图片使用当前项目内的本机文件。', {
+      register('likeadmin_packaging_plan', '设置本机包装。默认叠加风格预设，可替换或移除默认组件。at、until 及嵌套时间字段可用秒数或「s2:关键词」，「s2:关键词#2」是第二次出现。optionsJson 填组件参数的 JSON 对象字符串，图片使用当前项目内的本机文件。', {
         project, mode: z.enum(['merge', 'replace']).default('merge'),
         entries: z.array(z.object({ use: z.enum(components), at: cue, until: cue,
           optionsJson: z.string().max(5000).optional() })).max(80).optional(),
@@ -177,6 +225,7 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
     register('likeadmin_role', '保存项目内的角色、肖像、参考音色、服装、声音描述和提示词。角色四视图用素材报价和生成。', {
       project, role: id, name: z.string().max(80).optional(),
       imageUrl: mediaUrl, sheetUrl: mediaUrl.optional(), referenceAudioUrl: mediaUrl.optional(),
+      kind: z.enum(['human', 'animal', 'character']).optional(),
       voiceId: voiceId.optional(), outfit: z.string().max(500).optional(), voiceDescription: z.string().max(500).optional(),
       prompt: z.string().max(800).optional(), reuse: z.boolean().optional(),
     }, production.role);
@@ -206,8 +255,11 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
     register('likeadmin_asset_status', '查询异步素材或同步搜索结果，可下载到本机项目。仅在平台已核实后用 reconcileTaskId 关联受理不明的任务。', {
       project, quoteId: z.string().uuid(), download: z.boolean().optional(), reconcileTaskId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional(),
     }, assets.status);
-    register('likeadmin_take_import', '把项目内经报价生成并下载的有声视频素材接入质检和剪辑。第一段先单独导入试拍。', {
-      project, segments: z.array(segment.extend({ source: localAsset }).omit({ mode: true })).min(1).max(100),
+    register('likeadmin_take_import', '把项目内已下载的有声数字人素材接入质检和剪辑。和普通口型混剪时，先完成并下载口型分段，再追加其他片段。' +
+      (local ? '复用用户授权的本机有声 MP4 时，为该段填写绝对路径，并设置 confirmReuse。' : ''), {
+      project, segments: z.array(segment.extend({
+        source: localAsset, ...(local ? { confirmReuse: z.literal(true).optional() } : {}),
+      }).omit({ mode: true })).min(1).max(100),
     }, workflow.importTakes);
   }
 
@@ -239,13 +291,14 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
   register('likeadmin_render', '按制作方案在本机输出字幕、独立封面和首帧封面成片。先下载并质检全部分段。', {
     project, coverTitle: z.string().trim().min(1).max(16).optional(),
   }, renderJobs.start);
-  register('likeadmin_render_status', '查询后期渲染，完成时返回成片和独立封面的地址。', { project }, async args => {
+  register('likeadmin_render_status', '查询后期渲染，完成时返回成片、独立封面及已有的章节时间点。本机长片同时返回复核报告。', { project }, async args => {
     const result = await renderJobs.status(args);
     if (result.status !== 'completed') return result;
-    const { video, cover, outputs, transitions, ...metadata } = result;
+    const { video, cover, outputs, transitions, review, ...metadata } = result;
     return {
       ...metadata, video: await getOutput(video, 'video'), cover: await getOutput(cover, 'cover'),
       ...(local ? { outputs, transitions,
+        ...(review ? { review } : {}),
         ...(metadata.coverSelection?.candidates?.length ? { coverCandidates: join(dirname(cover), 'candidates.jpg') } : {})
       } : {}),
     };

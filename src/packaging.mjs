@@ -20,14 +20,22 @@ export function cueTime(reference, timeline) {
   if (typeof reference !== 'string') throw new Error('包装卡点应使用秒数或「段号:词」。');
   const match = /^@?([A-Za-z0-9_-]+):(.*)$/u.exec(reference);
   if (!match) throw new Error(`无法识别包装卡点「${reference}」，请用秒数或「段号:词」。`);
-  const [, id, word] = match;
+  const [, id, phrase] = match;
   const segment = /^\d+$/.test(id) ? timeline.segs[Number(id) - 1] : timeline.segs.find(row => row.id === id);
   if (!segment) throw new Error(`包装卡点引用了不存在的段落「${id}」。`);
-  if (!word) return segment.start;
-  if (word === 'end') return segment.end;
-  const letters = Array.from(segment.text);
-  const target = Array.from(word);
-  const start = letters.findIndex((_, index) => target.every((ch, offset) => ch.toLowerCase() === letters[index + offset]?.toLowerCase()));
+  if (!phrase) return segment.start;
+  if (phrase === 'end') return segment.end;
+  const occurrence = /^(.*)#([1-9]\d*)$/u.exec(phrase);
+  const lower = char => char.toLowerCase();
+  const letters = Array.from(segment.text, lower);
+  const target = Array.from(occurrence?.[1] || phrase, lower);
+  let remaining = Number(occurrence?.[2] ?? 1);
+  let start = -1;
+  for (let index = 0; index <= letters.length - target.length; index++) {
+    if (!target.every((ch, offset) => ch === letters[index + offset])) continue;
+    if (--remaining === 0) { start = index; break; }
+    index += target.length - 1;
+  }
   if (start < 0) throw new Error(`包装卡点「${reference}」在该段字幕中找不到。可改用实际字幕里的词。`);
   for (let index = start; index < start + target.length; index++) {
     const time = segment.chars?.[index];
@@ -45,21 +53,21 @@ function resolveTiming(value, timeline, key = '') {
   return timingKeys.has(key) ? cueTime(value, timeline) : value;
 }
 
-function defaultOverlays(preset, scenes, timeline, title) {
+function defaultOverlays(preset, scenes, timeline, title, style, chapters) {
   const first = scenes[0];
   const last = scenes.at(-1);
   const firstEnd = Math.min(first.b, 2.1);
   const titleText = short(title, 23);
   const headline = first.heading || titleText;
   const result = [];
-  if (preset.intro === 'SlamText') {
+  if (preset.intro === 'SlamText' && !first.math) {
     result.push({ use: preset.intro, at: 0, until: firstEnd, lines: [titleText] });
-  } else if (preset.intro === 'TiltLine') {
+  } else if (preset.intro === 'TiltLine' && !first.saleBeats?.length) {
     result.push({ use: preset.intro, at: 0, until: firstEnd, text: short(headline, 13), size: 84, y: 520 });
-  } else if (preset.intro === 'KeywordStack') {
+  } else if (preset.intro === 'KeywordStack' && !first.demoSteps?.length) {
     const words = first.bullets.length ? first.bullets.slice(0, 3) : [headline];
     result.push({ use: preset.intro, items: words.map((t, index) => ({ t: short(t, 16), at: index * .24 })), until: firstEnd, x: 1020, y: 320 });
-  } else if (preset.intro === 'SearchTyping') {
+  } else if (preset.intro === 'SearchTyping' && !first.demoSteps?.length) {
     result.push({ use: preset.intro, at: 0, until: firstEnd, query: titleText, cps: 18 });
   } else if (preset.intro === 'WordStack' && scenes.length > 1) {
     const languages = [...new Set(scenes.map(scene => scene.language).filter(Boolean))].map(lang => lang.toUpperCase());
@@ -68,24 +76,30 @@ function defaultOverlays(preset, scenes, timeline, title) {
   }
 
   if (preset.recurring === 'ProgressChapters' && scenes.length > 1) {
-    result.push({ use: preset.recurring, chapters: scenes.map((scene, index) => ({ at: scene.a, t: short(scene.heading || String(index + 1), 9) })), total: timeline.total, y: 35 });
+    const markers = chapters.length ? chapters.map(chapter => ({ at: chapter.at, t: short(chapter.title, 8) })) :
+      scenes.map((scene, index) => ({ at: scene.a, t: short(scene.heading || String(index + 1), 9) }));
+    result.push({ use: preset.recurring, chapters: markers, total: timeline.total, y: 35 });
   } else if (preset.recurring === 'ProgressTracker' && scenes.length > 1) {
     result.push({ use: preset.recurring, at: firstEnd, until: timeline.total, mode: 'steps', y: 72,
       steps: scenes.map((scene, index) => short(scene.heading || String(index + 1), 8)), stepAt: scenes.map(starts) });
   } else if (preset.recurring === 'TypedNameTag') {
     const firstHost = scenes.find(scene => scene.host)?.host;
     for (const [index, scene] of scenes.entries()) {
-      if (!scene.host || scene.host === scenes[index - 1]?.host) continue;
+      if (!scene.host || (scene.host === scenes[index - 1]?.host && scene.language === scenes[index - 1]?.language)) continue;
       const at = index ? scene.a + .14 : firstEnd;
       if (at + .2 >= scene.b) continue;
       result.push({ use: preset.recurring, at, until: clipEnd(scene, at, 1.9), name: scene.label || scene.host,
         title: scene.language.toUpperCase(), x: scene.host === firstHost ? 116 : 760, y: 744, color: '#a89fff' });
     }
   }
+  if (chapters.length && ['C', 'D', 'E'].includes(style)) {
+    result.push({ use: 'ProgressChapters',
+      chapters: chapters.map(chapter => ({ at: chapter.at, t: short(chapter.title, 8) })), total: timeline.total, y: 73 });
+  }
 
   if (preset.accent === 'SpecCard') {
     for (const scene of scenes) {
-      if (!scene.bullets.length) continue;
+      if (!scene.bullets.length || scene.demoSteps?.length) continue;
       const at = Math.max(scene.a + .2, scene === first ? firstEnd : 0);
       if (at + .45 >= scene.b) continue;
       result.push({ use: preset.accent, at, until: clipEnd(scene, at, 2.4), x: 1070, y: 490,
@@ -93,12 +107,12 @@ function defaultOverlays(preset, scenes, timeline, title) {
     }
   } else if (preset.accent === 'CalloutPill') {
     for (const scene of scenes) {
-      if (!scene.asset && !scene.demo) continue;
-      const at = Math.max(scene.a + .35, scene === first ? firstEnd : 0);
+      if ((!scene.asset && !scene.demo) || scene.demoSteps?.length || (scene.focus && scene.imageSize)) continue;
+      const at = Math.max(scene.a + .13, scene.calloutAt ?? (scene.a + .35), scene === first ? firstEnd : 0);
       if (at + .35 >= scene.b) continue;
-      result.push({ use: preset.accent, at, until: clipEnd(scene, at, 1.8), text: short(scene.heading, 14), x: 125, y: 706, color: '#ef9e36' });
+      result.push({ use: preset.accent, at, until: clipEnd(scene, at, 1.8), text: short(scene.callout || scene.heading, 14), x: 485, y: 813, color: '#b85d13' });
     }
-  } else if (preset.accent === 'RetentionCaption' && last !== first) {
+  } else if (preset.accent === 'RetentionCaption' && last !== first && !last.saleBeats?.length) {
     const segment = timeline.segs.at(-1);
     const words = Array.from(short(segment.text, 6)).map((t, index) => ({ t, at: segment.chars?.[index] ?? segment.start, key: index % 2 === 0 }));
     result.push({ use: preset.accent, words, y: 1320, until: segment.end });
@@ -106,9 +120,9 @@ function defaultOverlays(preset, scenes, timeline, title) {
   return result;
 }
 
-export function compilePackaging({ preset, timeline, title, scenes, edit, saved }) {
+export function compilePackaging({ preset, timeline, title, scenes, edit, saved, editorial = [], style, chapters = [] }) {
   const base = saved?.mode === 'replace' || (!saved && Object.hasOwn(edit, 'pack'))
-    ? [] : defaultOverlays(preset, scenes, timeline, title);
+    ? [] : [...defaultOverlays(preset, scenes, timeline, title, style, chapters), ...editorial];
   const manual = saved?.components ?? [];
   const chosen = saved?.mode === 'replace' ? manual : [...(edit.pack ?? []), ...manual];
   const exclusions = new Set(saved?.remove ?? []);

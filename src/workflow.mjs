@@ -30,7 +30,7 @@ async function removeTemp(file) {
   await unlink(file).catch(error => { if (error.code !== 'ENOENT') throw error; });
 }
 
-export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = probeAudio, validateMedia = httpsMedia, persona, roleLibrary, budget }) {
+export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = probeAudio, validateMedia = httpsMedia, persona, roleLibrary, budget, allowLocalImport = false }) {
   function projectDir(project) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(project)) throw new Error('项目名使用 1–48 位英文字母、数字、下划线或连字符。');
     return resolve(workDir, project);
@@ -123,12 +123,15 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
         id: segment.id, body: payload(segment, quoteOptions, { ...profile, ...(Object.hasOwn(roles, segment.host) ? roles[segment.host] : {}) }), estimatedSeconds: segment.estimatedSeconds, status: 'unsubmitted',
       }));
       if (state?.source === 'import') throw new Error('此项目正在使用素材导入入口。');
-      if (state?.rows.some(row => row.status !== 'unsubmitted')) {
-        if (JSON.stringify(state.segments) !== JSON.stringify(segments) || state.rows.some((row, index) => JSON.stringify(row.body) !== JSON.stringify(rows[index].body))) {
+      const generated = state?.rows.filter(row => !row.imported) ?? [];
+      const generationStarted = generated.some(row => row.status !== 'unsubmitted' || row.takes?.length);
+      if (generationStarted) {
+        if (JSON.stringify(state.segments) !== JSON.stringify(segments) || generated.some((row, index) => JSON.stringify(row.body) !== JSON.stringify(rows[index].body))) {
           throw new Error('已有生成记录。更换文案或素材请新建项目，保留原任务以便恢复。');
         }
       }
-      const next = { segments, requireSample: Boolean(brief.requireSample || state?.requireSample), sampleReview: state?.sampleReview, rows: state?.rows.some(row => row.status !== 'unsubmitted') ? state.rows : rows };
+      const next = { segments, requireSample: Boolean(brief.requireSample || state?.requireSample), sampleReview: state?.sampleReview,
+        rows: generationStarted ? state.rows : rows };
       await api.verifyUploadedPhotos?.(next.rows.filter(row => row.status === 'unsubmitted').map(row => row.body.image_url));
       const prices = await api.pricing();
       for (const row of next.rows) {
@@ -139,15 +142,21 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
       }
       next.quoteId = randomUUID();
       next.quotedAt = Date.now();
-      const script = segments.map(({ id, t, shot, lang_code, sub, host, heading, bullets, asset, translation, demo }) => ({ id, t, shot, lang_code, sub, host, heading, bullets, asset, translation, demo }));
-      await writeJson(join(dir, 'script.json'), script);
+      const scriptFile = join(dir, 'script.json');
+      const script = segments.map(({ id, t, shot, lang_code, sub, host, heading, bullets, asset, translation, demo }) =>
+        ({ id, t, shot, lang_code, sub, host, heading, bullets, asset, translation, demo }));
+      if (next.rows.some(row => row.imported)) {
+        const importedIds = new Set(next.rows.filter(row => row.imported).map(row => row.id));
+        script.push(...(await readJson(scriptFile)).filter(row => importedIds.has(row.id)));
+      }
+      await writeJson(scriptFile, script);
       await save(next);
       return {
-        project: options.project, quoteId: next.quoteId, quality, totalPoints: sum(next.rows.map(row => row.points)),
+        project: options.project, quoteId: next.quoteId, quality, totalPoints: sum(next.rows.map(row => row.points ?? 0)),
         remainingPoints: sum(next.rows.filter(row => row.status === 'unsubmitted').map(row => row.points)),
         ...(brief.requireSample && api.account ? await api.account() : {}),
-        segments: next.rows.map(({ id, points, seconds, status, body }) => ({
-          id, points, seconds, status, durationEstimated: body.mode === 'text',
+        segments: next.rows.map(({ id, points, seconds, status, body, imported }) => ({
+          id, points: points ?? 0, seconds, status, durationEstimated: body?.mode === 'text', ...(imported ? { imported } : {}),
         })),
       };
     });
@@ -168,7 +177,7 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
       if (variable && (maxPoints !== undefined || !acceptTextEstimate)) {
         throw new Error('文案驱动按实际时长结算，无法保证积分上限。请改用录音驱动，或单独确认按实扣结算。');
       }
-      if (!variable && remaining.length && (!Number.isFinite(maxPoints) || maxPoints < sum(state.rows.map(row => row.points)))) {
+      if (!variable && remaining.length && (!Number.isFinite(maxPoints) || maxPoints < sum(state.rows.map(row => row.points ?? 0)))) {
         throw new Error('估价超过用户确认的项目积分上限。');
       }
       if (remaining.length) {
@@ -208,7 +217,7 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
     return transaction(project, async ({ state, save }) => {
       const rows = select(state, ids);
       for (const row of rows) {
-        if (!row.taskId || state.source === 'import') continue;
+        if (!row.taskId || row.imported || state.source === 'import') continue;
         if (!row.file && !failed.has(row.status)) {
           const result = await api.status(row.taskId);
           row.status = result.status || row.status;
@@ -217,9 +226,9 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
         await refreshBilling(project, row);
       }
       await save(state);
-      return rows.map(({ id, taskId, status, billedPoints, actualPoints }) => ({
+      return rows.map(({ id, taskId, status, billedPoints, actualPoints, imported }) => ({
         id, taskId, status, actualPoints: billedPoints ?? actualPoints,
-        billingPending: api.taskBilling && taskId && billedPoints === undefined && state.source !== 'import' ? true : undefined,
+        billingPending: api.taskBilling && taskId && billedPoints === undefined && !imported && state.source !== 'import' ? true : undefined,
         canDownload: status === 'success', running: active.has(status),
       }));
     });
@@ -275,14 +284,18 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
         optionalJson(join(dir, 'brief.json'), {}), optionalJson(join(dir, 'script.json'), []), optionalJson(join(dir, 'ids.json'), {}),
       ]);
       if (!segments.length || new Set(segments.map(row => row.id)).size !== segments.length) throw new Error('段落 ID 必须唯一。');
-      if (state && state.source !== 'import') throw new Error('此项目已使用口播任务入口。');
+      if (state && state.source !== 'import' && !state.rows.every(row => row.file)) {
+        throw new Error('请先下载当前项目的全部已规划口播段，再追加其他生成入口的片段。');
+      }
       if (brief.requireSample && !state?.sampleReview?.accepted && segments.length + oldScript.length > 1) throw new Error('先单独导入、质检第一段试拍并取得确认。');
-      const assetDir = resolve(dir, 'assets');
+      const assetDir = join(await realpath(dir), 'assets');
       const rows = [];
-      for (const { source, ...row } of segments) {
+      for (const { source, confirmReuse, ...row } of segments) {
         if (!/^[A-Za-z][A-Za-z0-9_-]{0,19}$/.test(row.id) || Object.hasOwn(oldIds, row.id)) throw new Error('导入的段落 ID 已存在或格式无效。');
         const path = await realpath(resolve(dir, source));
-        if (!relative(assetDir, path).match(/^[0-9a-f-]{36}[/\\]result-[0-9]+\.mp4$/)) throw new Error('只能导入项目内已下载的 LikeAdmin 视频素材。');
+        const generatedAsset = /^[0-9a-f-]{36}[/\\]result-[0-9]+\.mp4$/.test(relative(assetDir, path));
+        const authorizedLocal = allowLocalImport && confirmReuse === true && /\.mp4$/i.test(path);
+        if (!generatedAsset && !authorizedLocal) throw new Error('请导入项目内已下载的 LikeAdmin 素材，或确认复用已授权的本机 MP4。');
         const media = await probe(path);
         if (brief.requireSample && Number(media.format.duration) > 15.5) throw new Error(`${row.id} 超过单段 15 秒。`);
         rows.push({ ...row, path });
@@ -292,8 +305,8 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
       for (const { path, ...row } of rows) {
         const file = `gen/renoise-${row.id}.mp4`;
         await copyFile(path, join(dir, file));
-        next.rows.push({ id: row.id, taskId: row.id, file, status: 'success' });
-        next.segments.push(row);
+        next.rows.push({ id: row.id, taskId: row.id, file, status: 'success', imported: true });
+        if (next.source === 'import') next.segments.push(row);
         oldIds[row.id] = row.id;
       }
       await writeJson(join(dir, 'script.json'), [...oldScript, ...rows.map(({ path, ...row }) => row)]);
@@ -318,7 +331,7 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
   async function retake({ project, id }) {
     return transaction(project, async ({ dir, state, save }) => {
       const [row] = select(state, [id]);
-      if (state.source === 'import') throw new Error('导入方式的重拍请生成新素材后，在新的制作项目中导入。');
+      if (row.imported || state.source === 'import') throw new Error('导入的片段请在原生成工具重新制作，再导入新作品。');
       if (!row.taskId || !['success', 'failed', 'canceled', 'cancelled'].includes(row.status)) {
         throw new Error('只可重拍已结束且有任务 ID 的段落。');
       }

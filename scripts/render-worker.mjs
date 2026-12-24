@@ -25,10 +25,10 @@ async function run() {
   try {
     const code = await new Promise((resolve, reject) => child.once('close', resolve).once('error', reject));
     if (code !== 0) throw new Error('渲染进程异常退出。');
-    const { video, cover, seconds, width, height, style, composition, outputs, transitions, coverSelection, audioMix, repairs } =
+    const { video, cover, seconds, width, height, style, composition, outputs, transitions, coverSelection, audioMix, repairs, editing, chapters, review } =
       JSON.parse(tail.trimEnd().split('\n').at(-1));
     if (!video || !cover) throw new Error('渲染结果缺少视频或封面。');
-    return { status: 'completed', video, cover, seconds, width, height, style, composition, outputs, transitions, coverSelection, audioMix, repairs };
+    return { status: 'completed', video, cover, seconds, width, height, style, composition, outputs, transitions, coverSelection, audioMix, repairs, editing, chapters, review };
   } finally {
     clearTimeout(timeout);
   }

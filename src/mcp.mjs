@@ -30,7 +30,7 @@ const api = makeLikeAdmin({
 const budget = makeBudget({ workDir });
 const production = makeProduction({ root, workDir, personaFile });
 const server = makeMcpServer({
-  root, workDir, api, budget, workflow: makeWorkflow({ api, workDir, persona, budget, roleLibrary: production.roles }),
+  root, workDir, api, budget, workflow: makeWorkflow({ api, workDir, persona, budget, roleLibrary: production.roles, allowLocalImport: true }),
   renderJobs: makeRenderJobs({ root, workDir }), local: true, personaFile,
   updates: makeUpdates({ profile: configDir }),
   production, photoUpload: makePhotoUpload({ api, production }), assets: makeAssets({ api, workDir, budget }),

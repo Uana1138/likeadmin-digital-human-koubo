@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ test('standard MCP client discovers and calls the tools over STDIO', async t => 
   t.after(async () => { await client.close(); await rm(workspace, { recursive: true, force: true }); });
   await client.connect(transport);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(tool => tool.name), ['likeadmin_check_update', 'likeadmin_apply_update', 'likeadmin_update_status', 'likeadmin_budget', 'likeadmin_photo_upload', 'likeadmin_style_previews', 'likeadmin_packaging_gallery', 'likeadmin_plan', 'likeadmin_packaging_plan', 'likeadmin_audio_edits', 'likeadmin_cover_edit', 'likeadmin_role', 'likeadmin_roles', 'likeadmin_quality', 'likeadmin_quality_review',
+  assert.deepEqual(tools.map(tool => tool.name), ['likeadmin_check_update', 'likeadmin_apply_update', 'likeadmin_update_status', 'likeadmin_budget', 'likeadmin_photo_upload', 'likeadmin_style_previews', 'likeadmin_packaging_gallery', 'likeadmin_plan', 'likeadmin_edit_plan', 'likeadmin_packaging_plan', 'likeadmin_audio_edits', 'likeadmin_cover_edit', 'likeadmin_role', 'likeadmin_roles', 'likeadmin_quality', 'likeadmin_quality_review',
     'likeadmin_sample_review', 'likeadmin_retake', 'likeadmin_asset_quote', 'likeadmin_asset_execute',
     'likeadmin_asset_status', 'likeadmin_take_import', 'likeadmin_assets', 'likeadmin_quote', 'likeadmin_submit', 'likeadmin_status', 'likeadmin_reconcile', 'likeadmin_download', 'likeadmin_render', 'likeadmin_render_status', 'likeadmin_workspace', 'likeadmin_voice_list', 'likeadmin_voice_quote', 'likeadmin_voice_execute', 'likeadmin_voice_download', 'likeadmin_persona_save', 'likeadmin_catalog']);
   const reply = await client.callTool({ name: 'likeadmin_workspace', arguments: {} });
@@ -70,4 +70,23 @@ test('standard MCP client discovers and calls the tools over STDIO', async t => 
   assert.equal(cover.isError, undefined);
   assert.deepEqual(JSON.parse(cover.content[0].text), { host: { t: 1.2 } });
   assert.deepEqual(edit.components, [{ use: 'TypedNameTag', at: 's2:Hello', until: 's2:end', name: 'Alex' }]);
+
+  const project = 'bilingual';
+  await client.callTool({ name: 'likeadmin_plan', arguments: { project, title: '教程', style: 'D' } });
+  const scriptFile = join(workspace, project, 'script.json');
+  const script = [{ id: 's1', t: '请打开工作台。' }, { id: 's2', t: '最后保存设置。' }];
+  await writeFile(scriptFile, JSON.stringify(script));
+  const storyboard = sections => client.callTool({ name: 'likeadmin_edit_plan', arguments: { project, sections } });
+  const planned = await storyboard([{ id: 's1', heading: '工作台', anchor: '打开', assetNeed: '首屏截图' }]);
+  assert.equal(planned.isError, undefined);
+  assert.deepEqual(JSON.parse(planned.content[0].text).needsAssets, [{ id: 's1', assetNeed: '首屏截图' }]);
+  assert.equal((await storyboard([{ id: 's1', anchor: '并不存在的台词' }])).isError, true);
+  await storyboard([{ id: 's1', callout: '打开工作台' }]);
+  assert.deepEqual(JSON.parse(await readFile(scriptFile, 'utf8')), script);
+  const current = JSON.parse((await storyboard()).content[0].text).sections[0];
+  assert.deepEqual([current.heading, current.anchor, current.callout], ['工作台', '打开', '打开工作台']);
+  script[0].t = '先看介绍。';
+  await writeFile(scriptFile, JSON.stringify(script));
+  const changed = JSON.parse((await storyboard()).content[0].text).sections[0];
+  assert.equal(changed.heading, undefined);
 });

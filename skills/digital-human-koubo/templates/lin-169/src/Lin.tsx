@@ -370,9 +370,9 @@ const Term: React.FC<{ tm: any; at: number; hot: boolean; first: boolean }> = ({
   const k = useK(at);
   return (
     <>
-      {!first && <div style={{ fontSize: 90, color: C.gold, opacity: k, marginTop: 20 }}>+</div>}
+      {!first && <div style={{ fontSize: 90, color: C.gold, opacity: k, marginTop: 20 }}>{tm.op ?? "+"}</div>}
       <div style={{ opacity: k, transform: `translateY(${(1 - k) * 30}px)`, display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
-        <div style={{ fontFamily: NUM, fontSize: 120, fontWeight: 900, padding: "0 26px", borderRadius: 18, background: hot ? C.lime : "transparent", ...(hot ? { color: "#2A1A40" } : goldText) }}>{tm.t}</div>
+        <div style={{ fontFamily: NUM, fontSize: tm.t.length <= 4 ? 120 : Math.max(41, 360 / tm.t.length), fontWeight: 900, padding: "0 21px", borderRadius: 18, background: hot ? C.lime : "transparent", ...(hot ? { color: "#2A1A40" } : goldText) }}>{tm.t}</div>
         {tm.img && <Img src={staticFile(`stickers/${tm.img}`)} style={{ width: 130, height: 130, objectFit: "contain" }} />}
         <div style={{ fontSize: 30, color: C.dim }}>{tm.label}</div>
       </div>
@@ -408,7 +408,7 @@ const Calc: React.FC<{ s: Sc }> = ({ s }) => {
       <Panel x={panelX(s.pip, 1300)} y={150} w={1300} h={720}>
         {s.tag && <Tag t={s.tag} />}
         <div style={{ display: "flex", alignItems: "baseline", gap: 18, flexWrap: "wrap", justifyContent: "center", maxWidth: 1180 }}>
-          {parts.map((p: string, i: number) => <Pop key={i} at={s.rowAt ? (i === 0 ? s.rowAt[0] - s.a - 0.3 : s.rowAt[i - 1] - s.a) : 0.3 + i * 0.4}>
+          {parts.map((p: string, i: number) => <Pop key={i} at={s.partAt ? s.partAt[i] - s.a : s.rowAt ? (i === 0 ? s.rowAt[0] - s.a - 0.3 : s.rowAt[i - 1] - s.a) : 0.3 + i * 0.4}>
             <span style={{ fontFamily: NUM, fontSize: 84, fontWeight: 900, color: i === 0 ? C.gold : "#fff" }}>{p}</span></Pop>)}
         </div>
         <div style={{ height: 3, width: 900, background: C.line, margin: "34px 0" }} />
@@ -432,7 +432,7 @@ const Sub: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-export const Lin: React.FC = () => {
+export const Lin: React.FC<{ packaging?: React.ReactNode }> = ({ packaging }) => {
   const f = useCurrentFrame(); const { fps } = useVideoConfig();
   return (
     <AbsoluteFill style={{ background: "#000" }}>
@@ -443,6 +443,7 @@ export const Lin: React.FC = () => {
         const from = Math.round(s.a * FPS), dur = Math.max(1, Math.round(s.b * FPS) - from);
         return <Sequence key={i} from={from} durationInFrames={dur} layout="none"><AbsoluteFill><Comp s={s} /></AbsoluteFill></Sequence>;
       })}
+      {packaging}
       {DISCLOSURE && <div style={{ position: "absolute", right: 36, top: 30, fontFamily: FONT, fontSize: 20, color: "rgba(255,255,255,0.85)", background: "rgba(0,0,0,0.3)", padding: "5px 12px", borderRadius: 8 }}>{DISCLOSURE}</div>}
       <Sub t={f / fps} />
     </AbsoluteFill>

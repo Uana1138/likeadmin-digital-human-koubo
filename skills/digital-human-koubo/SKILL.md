@@ -63,11 +63,35 @@ description: 按原稿逐字读、润色已有稿件或根据主题策划数字�
 
 把原 `script.json` 格式的分段交给 `likeadmin_quote`，填项目名和图片链接。新项目的图片数字人默认 MAX 档。用户指定标准或快速档时，分别传 `quality: "standard"` 或 `quality: "fast"`。已有报价的项目重新估价时，省略 `quality` 会沿用原档位。先把报价返回的档位、时长和积分给用户确认。每段仍使用 `id`、`t`、`shot`，支持 `lang_code`、`sub`、角色 `host`、标题 `heading`、要点 `bullets`、项目内素材 `asset`。音频驱动传各段 `audioUrl`，MCP 实测时长并返回估价。直接文案驱动用 `mode: "text"`、参考音频链接和预计朗读时长，实际费用按平台计量。在一次总预算内依次花费用时，计算已花的语音费和剩余积分。
 
+### 保存本期分镜
+
+用户选定风格就开始编排。定稿已经写入项目后，使用 `likeadmin_edit_plan`，按段落 ID 保存实际的画面、内容、素材和卡点。在确认收费前，用几句话说明开场会看到什么、正文有什么证据或演示、结尾怎样收束。试拍确认后直接沿用方案剪辑。
+
+按 `references/packaging-presets.json` 选取开场、正文和结尾的手法。前 30 秒按该风格的节奏安排景别、证据、插画、操作步骤或包装变化。用 `anchor` 标出原文里真正说到的关键词，用 `heading` 和 `bullets` 写屏幕内容。有指定包装、景深字或地图航线时，用 `likeadmin_packaging_plan` 把组件和对应词写进渲染方案。每段优先一个主要视觉信息。
+
+| 风格 | 分镜怎么填 |
+|---|---|
+| A 财经科技 | 用 `chapter` 切章节，用 `evidence` 放截图和出处，用 `figures` / `trend` 画数据。讲公式填 `math.mode: "formula"`，讲例题填 `math.mode: "calculation"`，每项单独卡到解释它的词。复杂图表仍可以用原题板的自定义场景。 |
+| B 竖屏花字 | 每个销售段给 `saleBeats`，按台词安排开场、观众疑问、卖点、价格、对比和行动提示。优先每 3–5 秒换一个有内容的画面。价格和原价用已核实的数字，前后图分别填 `asset`、`compareAsset`。 |
+| C 发布解读 | 参数用 `bullets`，证据段用截图和出处。用 `demoSteps` 把真的代码、产品截图、录屏或功能流程按口播词接起来，必要时分出两三个功能镜头。 |
+| D 逐步教程 | 用 `demoSteps` 排真实操作顺序，每项填操作词卡点和画面。录屏可从关键秒数开始，截图目标可填 `focus` 聚焦框。可标 `preview: true` 做成品预告，最后用 `recap` 复盘。 |
+| E 多主播多语言 | 定稿保存每段的主播、语言和译文。用 `place` 标明场景，`presentation` 可让主播、全景或场景画面优先。猫、狗等角色单独保存为 `kind: "animal"`，先用照片定形，再对各角色单独试拍。选用 Grok 有声视频时让它保持动物嘴型与台词一致。用 `recap` 让已出镜的主播同框。 |
+
+用项目内的真实素材。缺重要的截图、录屏、数据来源或场景时，用 `assetNeed` 标明段落和用途，集中问用户可用哪个素材。需要生成素材时先报价。资料不足时用已有画面或说明板完成该段。重复关键词可用 `anchorOccurrence` 指定第几次。进阶镜头字段和示例见 [逐段剪辑参数](references/advanced-editing.md)。原文或风格修改后，更新对应段落的方案。
+
+长片先排开场、正文和回顾，给每章一个要回答的问题、展示素材和转场。定稿时为各段分配稳定 ID。报价写入文稿后，用 `likeadmin_edit_plan` 的 `chapters` 保存章名和起始段，再按返回的 `batches` 推进。需要观众听到原声的外语快闪，把经用户授权的短句作为实际口播段排在开头。需要配合解说回放画面时，用 `montage` 引用已有片段，原口播声音照常走。各风格的长片安排见 [长片流程](references/long-form.md)。
+
 ### 3. 试拍和生成
 
 用户确认积分后，用 `likeadmin_submit` 提交已确认的 `quoteId`、`maxPoints` 和选定段落 ID，先试拍第一段。用 `likeadmin_status` 查看结果。试拍下载后调用 `likeadmin_quality`，看四帧和视频、记录 `likeadmin_quality_review`。给用户看试拍，获得确认后用 `likeadmin_sample_review`，再提交剩余段落。报价更新时重新核对费用。浮动计费不能在有硬上限的项目中提交。用户明确同意按实扣、且该项目无上限时，文案驱动用 `acceptTextEstimate: true` 且省略 `maxPoints`。受理不明时先核对平台任务日志，再用 `likeadmin_reconcile` 关联已确认的原任务。
 
-普通口播默认用图片数字人。用户明确想使用更复杂的动作、镜头或素材时，才询问 Grok、Wan 3.0（`wan3`）、OmniHuman（`omnihuman15`、`omnihuman2`）或全驱动。先确认当前账号档位并实时查价。报价中 `variable: true` 说明最终用量浮动，不能在设有硬上限的项目中提交。另行得到按实扣授权并且项目无上限时，才使用 `acceptVariableBilling: true` 并省略 `maxPoints`。为口播填 `segmentId`，生成并下载后把本机 `relativePath` 作为 `source`，通过 `likeadmin_take_import` 接入相同的试拍、质检与剪辑。配音驱动和素材导入采用各自独立的项目任务记录。场景和 B-roll 通常挂在 `asset` 字段。
+发试拍时标明「第 1 段原片 · 检查人物、发音和口型」，附本期已选风格的名称，说明通过后会继续分段生成并按该风格加字幕、包装和封面。
+
+长片沿用同一个项目和已确认的预算。试拍通过后，按章每批最多十段提交已报价的待生成 ID。用 `likeadmin_status` 确认状态，下载成功的段落并逐段复核。记录已通过的段落，出现问题时只处理对应段。后续批次开始前核对剩余报价、已完成分段和受理不明的任务。
+
+普通口播默认用图片数字人。用户明确想使用更复杂的动作、镜头或素材时，才询问 Grok、Wan 3.0（`wan3`）、OmniHuman（`omnihuman15`、`omnihuman2`）或全驱动。先确认当前账号档位并实时查价。报价中 `variable: true` 说明最终用量浮动，不能在设有硬上限的项目中提交。另行得到按实扣授权并且项目无上限时，才使用 `acceptVariableBilling: true` 并省略 `maxPoints`。为口播填 `segmentId`，生成并下载后把本机 `relativePath` 作为 `source`，通过 `likeadmin_take_import` 接入相同的试拍、质检与剪辑。场景和 B-roll 通常挂在 `asset` 字段。
+
+混剪普通口型和有声视频素材时，第一段用主流程试拍。用户确认后生成其余段，下载全部普通口型片段，再导入 Grok 或其他已生成的有声片段。质检字幕语言、实际听到的台词和动物嘴型，每段分别检查。
 
 ### 4. 下载
 
@@ -87,6 +111,10 @@ description: 按原稿逐字读、润色已有稿件或根据主题策划数字�
 ### 6. 对齐 + 剪辑
 
 五种风格都用 `likeadmin_render` 串起本机拼接、对齐、风格、比例和封面，可传 `coverTitle`。用 `likeadmin_render_status` 查渲染并取成片与封面。本机也可以直接运行 `node scripts/render.mjs <LikeAdmin 项目目录>`，通过 `edit.json` 和 `cover.json` 定制包装；只改包装时加 `--reuse`。
+
+素材补齐后更新该段的剪辑方案。交付时核对成片风格、实际使用的组件、画幅、字幕和封面，在关键镜头抽帧检查卡点、字幕遮挡和素材是否正确。正式成片和独立封面一起发给用户。
+
+本机渲染遇到多章或正片达到 90 秒时，`likeadmin_render_status` 会返回复核报告。按章检查段落开头和中点抽帧、章节切换、口型和双语字幕；按报告分别检查成片开头、中段和结尾的同步。报告标为 `needs_review` 或取样接近静音时，回看片段再决定是否调整。交付可一并给出带封面的成片章节时间点。
 
 `python3 scripts/align.py script.json --out <工程>/src/tl.json` 出逐字时间轴，然后按 brief.json 的风格剪：
 - **B 花字口播**：`bash scripts/new_edit.sh huazi-916 <工程>` → 写 `src/edit.json`（关键词、表情、卡片、作品展示、号召，字段见 references/huazi.md）→ `python3 scripts/check_edit.py <工程>/src` → 抽帧 → 渲染。

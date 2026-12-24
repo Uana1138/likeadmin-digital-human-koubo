@@ -5,8 +5,11 @@ import { basename, extname, join, resolve } from 'node:path';
 import { probeMedia, probeVideo } from '../src/workflow.mjs';
 import { localEnvironment, root } from '../src/runtime.mjs';
 import { mediaEnvironment, mediaPaths } from '../src/media-tools.mjs';
-import { dimensions, nativeRatio, optionalJson, readJson, styles } from '../src/production.mjs';
+import { dimensions, nativeRatio, optionalJson, readJson, styles, writeJson } from '../src/production.mjs';
 import { compilePackaging } from '../src/packaging.mjs';
+import { cueInScene, linScene, matchEditSections, orderRelay, styleOverlays } from '../src/editing.mjs';
+import { timedDemo } from '../src/advanced-editing.mjs';
+import { groupChapters, timelineChapters, timelineMontage } from '../src/long-form.mjs';
 import { mixArguments, prepareAudio, projectAsset } from '../src/post-audio.mjs';
 
 localEnvironment();
@@ -32,15 +35,18 @@ const run = (bin, args, cwd = project) => new Promise((done, reject) => {
 const original = (name, args) => run(python, [join(skill, 'scripts', name), ...args]);
 const json = (file, data) => writeFile(join(job, file), JSON.stringify(data, null, 2));
 const clipId = /^[A-Za-z][A-Za-z0-9_-]{0,19}$/;
+const imageFile = /\.(?:jpg|jpeg|png|webp)$/i;
+const stagedFiles = new Set(['main.mp4']);
 
 const localAsset = file => projectAsset(project, file);
 
 await access(join(modules, '@remotion/cli/remotion-cli.js')).catch(() => { throw new Error('请先安装 Remotion 模板依赖。'); });
-const script = await readJson(join(project, 'script.json'));
+const originalScript = await readJson(join(project, 'script.json'));
 const ids = await readJson(join(project, 'ids.json'));
 const brief = await optionalJson(join(project, 'brief.json'), {});
+const roles = await optionalJson(join(project, 'roles.json'), {});
 const style = brief.style ?? 'B';
-if (!Array.isArray(script) || !script.length || script.some(row => !clipId.test(row.id) || !/^[A-Za-z0-9_-]{1,96}$/.test(ids[row.id] ?? ''))) {
+if (!Array.isArray(originalScript) || !originalScript.length || originalScript.some(row => !clipId.test(row.id) || !/^[A-Za-z0-9_-]{1,96}$/.test(ids[row.id] ?? ''))) {
   throw new Error('请先下载 script.json 中的每段口播素材。');
 }
 if (!Object.hasOwn(styles, style)) throw new Error('未知剪辑风格。');
@@ -50,11 +56,25 @@ if (!ratios.length || ratios.some(ratio => !Object.hasOwn(dimensions, ratio))) t
 const template = join(templateRoot, { A: 'lin-169', B: 'huazi-916', C: 'reference/launch-169', D: 'reference/tutorial-169', E: 'reference/multihost-169' }[style]);
 const composition = { A: 'Lin', B: 'Huazi', C: 'Launch', D: 'Tutorial', E: 'HostRelay' }[style];
 
-if (!reuse) {
-  const raw = await probeVideo(join(project, `gen/renoise-${ids[script[0].id]}.mp4`));
+const plan = await optionalJson(join(project, 'editing.json'), {});
+const script = orderRelay(plan, style, originalScript);
+const chapterGroups = groupChapters(plan.style === style ? plan.chapters : undefined, script);
+const order = script.map(row => row.id);
+const reorder = script.some((row, i) => row.id !== originalScript[i].id);
+let scriptFile = 'script.json';
+if (reorder) {
+  await mkdir(job, { recursive: true });
+  scriptFile = join(job, 'ordered-script.json');
+  await json('ordered-script.json', script);
+}
+const cachedOrderFile = join(project, 'cut', 'assembly-order.json');
+const cachedOrder = await optionalJson(cachedOrderFile, null);
+const orderChanged = cachedOrder ? JSON.stringify(cachedOrder) !== JSON.stringify(order) : reorder;
+if (!reuse || orderChanged) {
+  const raw = await probeVideo(join(project, `gen/renoise-${ids[originalScript[0].id]}.mp4`));
   const { width, height } = raw.streams.find(track => track.codec_type === 'video');
   const size = `${width - width % 2}x${height - height % 2}`;
-  const args = ['script.json', 'ids.json', '--size', size, '--out', 'joined_normalized.mp4'];
+  const args = [scriptFile, 'ids.json', '--size', size, '--out', 'joined_normalized.mp4'];
   await original('assemble.py', args);
   if (script.length > 1) {
     const families = new Map();
@@ -66,10 +86,12 @@ if (!reuse) {
     const voiceDir = join(job, 'matched-audio');
     await mkdir(voiceDir, { recursive: true });
     for (const [speaker, clips] of families) {
-      await original('voicefx/unify.py', [voiceDir, ...(speaker === 'scene' ? ['--scene'] : []), ...clips]);
+      const sceneAudio = speaker === 'scene' || (Object.hasOwn(roles, speaker) && roles[speaker]?.kind === 'animal');
+      await original('voicefx/unify.py', [voiceDir, ...(sceneAudio ? ['--scene'] : []), ...clips]);
     }
     await original('assemble.py', [...args, '--rejoin', '--voice-dir', voiceDir]);
   }
+  await writeJson(cachedOrderFile, order);
 }
 const joined = join(project, 'cut/joined.mp4');
 const media = await probeVideo(joined);
@@ -79,26 +101,64 @@ await cp(template, job, { recursive: true, filter: src => basename(src) !== 'nod
 await mkdir(join(job, 'public'), { recursive: true });
 await symlink(modules, join(job, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
 await copyFile(joined, join(job, 'public/main.mp4'));
-await original('align.py', ['script.json', '--out', join(job, 'src/tl.json')]);
+await original('align.py', [scriptFile, '--out', join(job, 'src/tl.json')]);
 const tl = await readJson(join(job, 'src/tl.json'));
+const sourceTimes = new Map(tl.segs.map(row => [row.id, row]));
 const title = brief.title ?? '数字人口播';
 const disclosure = '内容由 AI 数字人演绎';
-const edit = await optionalJson(join(project, 'edit.json'), {
+const userEdit = await optionalJson(join(project, 'edit.json'), null);
+const edit = userEdit ?? {
   preset: brief.preset ?? '标准', badge: disclosure,
   title: { left: title.slice(0, 8), right: script[0].t.slice(0, 14) }, keys: [], chapters: [],
-});
-const roles = await optionalJson(join(project, 'roles.json'), {});
-const scenes = script.map((row, index) => {
+};
+const linPlan = style === 'A' ? await optionalJson(join(project, 'plan.json'), null) : null;
+const sections = linPlan ? script : matchEditSections(plan, style, script);
+const scenes = [];
+for (const [index, row] of sections.entries()) {
   const timing = tl.segs[index];
   if (row.id !== timing?.id) throw new Error('文稿与字幕段落不匹配。');
   const role = Object.hasOwn(roles, row.host) ? roles[row.host] : undefined;
-  return { id: row.id, a: timing.start, b: timing.end, heading: row.heading || row.t.slice(0, 38),
-    bullets: row.bullets ?? [], host: row.host ?? '', label: role?.name || row.host || '', language: row.lang_code || '',
-    translation: row.translation || '', demo: row.demo || '', shot: row.shot || '', asset: '' };
-});
+  const { id, t, heading, callout, source, kind, anchor, anchorOccurrence, compareAsset, cutout, cutoutOffset, trend, figures,
+    unit, place, preview, focus, route, math, saleBeats, presentation } = row;
+  const asset = row.asset ? await stageAsset(row.asset, index, timing.end - timing.start) : '';
+  let displayAsset = asset;
+  let imageSize;
+  if (asset && imageFile.test(row.asset) && (row.kind === 'evidence' || compareAsset || focus)) {
+    if (style === 'A') displayAsset = await stageAsset(row.asset, index, 0, true);
+    const { streams } = await probeMedia(join(job, 'public', displayAsset));
+    const picture = streams.find(stream => stream.codec_type === 'video');
+    if (picture) imageSize = { iw: picture.width, ih: picture.height };
+  }
+  const scene = { id, text: t, a: timing.start, b: timing.end, heading: heading || t.slice(0, 38), hasHeading: Boolean(heading), bullets: row.bullets ?? [],
+    host: row.host ?? '', label: role?.name || row.host || '', language: row.lang_code || '', translation: row.translation || '',
+    demo: row.demo || '', shot: row.shot || '', asset, displayAsset, imageSize, callout, source, kind, anchor, anchorOccurrence,
+    compareAsset, cutout, cutoutOffset, trend, figures, unit, place, preview, focus, route, math, saleBeats, presentation,
+    substitutions: row.sub, roleKind: role?.kind };
+  if (style === 'D' && anchor) {
+    scene.calloutAt = Math.min(timing.end - .38, cueInScene(scene, tl, anchor, timing.start + .35));
+  }
+  if (style === 'C' || style === 'D') {
+    scene.demoSteps = await Promise.all(timedDemo(scene, row.demoSteps, tl).map(async (step, n) => {
+      if (step.mode !== 'asset') return step;
+      const { videoFrom, ...item } = step;
+      const showFor = step.until - step.at;
+      const asset = await stageAsset(step.asset, `${index}-demo-${n}`, showFor, true, videoFrom);
+      const track = step.focus && (await probeMedia(join(job, 'public', asset))).streams.find(item => item.codec_type === 'video');
+      return { ...item, asset, aspect: track ? track.width / track.height : undefined };
+    }));
+  }
+  if (['C', 'D', 'E'].includes(style) && row.montage?.length) {
+    scene.montage = timelineMontage(scene, row.montage, sourceTimes, cueInScene(scene, tl, anchor, scene.a));
+  }
+  scenes.push(scene);
+}
+const chapters = timelineChapters(chapterGroups, scenes);
 const presets = await readJson(join(skill, 'references', 'packaging-presets.json'));
 const saved = await optionalJson(join(project, 'packaging.json'), null);
-const pack = await stagePackAssets(compilePackaging({ preset: presets[style].default_overlays, timeline: tl, title, scenes, edit, saved }));
+const editorial = linPlan ? [] : styleOverlays({ style, preset: presets[style], scenes, timeline: tl, strength: brief.preset ?? edit.preset });
+const pack = await stagePackAssets(compilePackaging({
+  preset: presets[style].default_overlays, timeline: tl, title, scenes, edit, saved, editorial, style, chapters,
+}));
 const config = await optionalJson(join(project, 'audio-edits.json'), {});
 const legacySounds = style === 'B' && edit.soundEffects === true;
 const audio = await prepareAudio({ directory: project, brief, config, pack, timeline: tl, preset: presets[style].sound, skipAutoEffects: legacySounds });
@@ -124,24 +184,22 @@ if (style === 'B') {
   edit.pack = pack;
   edit.showcase ??= [];
   edit.chapters ??= [];
-  for (const [index, row] of script.entries()) {
-    const { start, end } = tl.segs[index];
-    if (row.heading && index < 9) edit.chapters.push({ at: start, t: row.heading });
-    if (row.asset) {
-      const src = await stageAsset(row.asset, index, end - start);
-      edit.showcase.push({ from: start, to: end, note: '示意画面', items: [{ src, fit: 'contain' }] });
-    }
+  const useNamedChapters = chapters.length && !edit.chapters.length;
+  if (useNamedChapters) edit.chapters = chapters.map(chapter => ({ at: chapter.at, t: chapter.title }));
+  if (!userEdit || !Object.hasOwn(userEdit, 'keys')) {
+    edit.keys = [...new Set(scenes.flatMap(scene => [scene.anchor, ...scene.bullets]
+      .filter(word => word && word.length <= 16 && scene.text.includes(word))))];
+  }
+  for (const [index, scene] of scenes.entries()) {
+    if (!chapters.length && scene.hasHeading && index < 9) edit.chapters.push({ at: scene.a, t: scene.heading });
+    if (scene.asset) edit.showcase.push({ from: scene.a, to: scene.b, note: scene.source || '示意画面', items: [{ src: scene.asset, fit: 'contain' }] });
   }
   await json('src/edit.json', edit);
   await original('check_edit.py', [join(job, 'src')]);
 } else {
   const cuesPath = join(job, 'src/cues.json');
-  await original('lin_subs.py', ['script.json', '--tl', join(job, 'src/tl.json'), '--out', cuesPath]);
+  await original('lin_subs.py', [scriptFile, '--tl', join(job, 'src/tl.json'), '--out', cuesPath]);
   const { subs } = await readJson(cuesPath);
-  for (const [index, row] of script.entries()) {
-    const scene = scenes[index];
-    if (row.asset) scene.asset = await stageAsset(row.asset, index, scene.b - scene.a);
-  }
   if (style === 'A') {
     if (pack.length) {
       const kit = join(templateRoot, 'packaging', 'src', 'kit');
@@ -149,15 +207,7 @@ if (style === 'B') {
       await copyFile(join(root, 'scripts/lin-root.tsx'), join(job, 'src/Root.tsx'));
       await json('src/pack.json', pack);
     }
-    const generated = scenes.map((row, i) => row.asset?.endsWith('.mp4') ? {
-      type: 'broll', fit: 'contain', a: row.a, b: row.b, clip: row.asset.split('/').at(-1).replace(/\.mp4$/, ''), clipLen: row.b - row.a,
-      pip: 'none', card: [title, row.heading], cardAt: row.a + .15,
-    } : script[i].heading || row.bullets.length ? {
-      type: 'board', a: row.a, b: row.b, pip: 'none', tag: title, title: row.heading,
-      items: row.bullets, itemsAt: row.bullets.map((_, index) => row.a + index * .35),
-    } : { type: 'host', a: row.a, b: row.b });
-    const manual = await optionalJson(join(project, 'plan.json'), null);
-    if (manual) {
+    if (linPlan) {
       await original('lin_scenes.py', ['plan.json', '--tl', join(job, 'src/tl.json'), '--out', join(job, 'src/scenes.json')]);
       const prepared = await readJson(join(job, 'src/scenes.json'));
       await json('src/scenes.json', { ...prepared, config: { ...prepared.config, audio: 'voice.wav' } });
@@ -167,7 +217,7 @@ if (style === 'B') {
           recursive: true, filter: name === 'cut' ? src => src === source || /\.(webm|mov)$/.test(src) && !basename(src).startsWith('joined') : undefined,
         });
       }
-    } else await json('src/scenes.json', { total: tl.total, config: { audio: 'voice.wav' }, scenes: generated });
+    } else await json('src/scenes.json', { total: tl.total, config: { audio: 'voice.wav' }, scenes: scenes.map(scene => linScene(scene, title, tl)) });
   } else {
     await copyFile(join(root, 'scripts/production-layout.tsx'), join(job, 'src/production-layout.tsx'));
     await copyFile(join(root, 'scripts/production-root.tsx'), join(job, 'src/Root.tsx'));
@@ -182,7 +232,10 @@ if (style === 'B') {
         speakers.push({ id: scene.host, name: scene.label, picture });
       }
     }
-    await json('src/production.json', { title, style, composition, total: tl.total, scenes, speakers, cues: subs, pack, disclosure });
+    const visualScenes = scenes.map(({ id, a, b, heading, bullets, host, label, language, translation, asset, demo, shot, kind, place,
+      demoSteps, presentation, roleKind, montage }) =>
+      ({ id, a, b, heading, bullets, host, label, language, translation, asset, demo, shot, kind, place, demoSteps, presentation, roleKind, montage }));
+    await json('src/production.json', { title, style, composition, total: tl.total, scenes: visualScenes, speakers, cues: subs, pack, disclosure });
   }
 }
 
@@ -194,6 +247,7 @@ async function stagePackAssets(items) {
       .map(async ([name, entry]) => [name, await visit(entry, name)])));
     if (!['src', 'a', 'b', 'cutout', 'sound'].includes(key) || typeof value !== 'string' ||
       !/\.(?:jpg|jpeg|png|webp|mp4|webm|mov|wav|mp3)$/i.test(value)) return value;
+    if (stagedFiles.has(value)) return value;
     if (!staged.has(value)) {
       const name = `pack-${staged.size + 1}${extname(value).toLowerCase()}`;
       staged.set(value, (async () => {
@@ -210,19 +264,26 @@ async function stagePackAssets(items) {
   return visit(items);
 }
 
-async function stageAsset(file, index, seconds) {
+async function stageAsset(file, index, seconds, keepImage = style !== 'A', start = 0) {
   const source = await localAsset(file);
   const ext = extname(source).toLowerCase();
-  const folder = style === 'A' ? 'broll' : 'media';
+  const folder = keepImage ? 'media' : 'broll';
   await mkdir(join(job, 'public', folder), { recursive: true });
-  if (style !== 'A' && ['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+  if (keepImage && imageFile.test(ext)) {
     const dest = `${folder}/segment-${index}${ext}`;
     await copyFile(source, join(job, 'public', dest));
+    stagedFiles.add(dest);
     return dest;
   }
   const dest = `${folder}/segment-${index}.mp4`;
-  const input = ['-v', 'error', ...(['.jpg', '.jpeg', '.png', '.webp'].includes(ext) ? ['-loop', '1'] : ['-stream_loop', '-1']), '-i', source];
+  if (start) {
+    const { format } = await probeMedia(source);
+    if (!(Number(format.duration) > start)) throw new Error('演示起点超过录像时长：' + file);
+  }
+  const input = ['-v', 'error', '-protocol_whitelist', 'file', ...(imageFile.test(ext) ? ['-loop', '1'] : ['-stream_loop', '-1']),
+    ...(start ? ['-ss', String(start)] : []), '-i', source];
   await run(ffmpeg, [...input, '-an', '-t', String(seconds + .15), '-vf', 'scale=1280:-2,fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'fast', join(job, 'public', dest)]);
+  stagedFiles.add(dest);
   return dest;
 }
 
@@ -255,6 +316,8 @@ await json('cover.json', { ...cover, title: customTitle || cover.title || title.
 await original('make_cover.py', [join(job, 'cover.json')]);
 const coverSelection = await optionalJson(join(job, 'cover', 'selection.json'), null);
 const outputs = [];
+const reviewInputs = [];
+const coverHold = .5;
 for (const ratio of ratios) {
   const [width, height] = dimensions[ratio];
   const label = ratio.replace(':', 'x');
@@ -267,7 +330,7 @@ for (const ratio of ratios) {
   }
   const coverFile = join(job, `cover/cover_${label}.jpg`);
   const final = join(job, ratios.length === 1 ? '成片.mp4' : `成片-${label}.mp4`);
-  await original('cover_first.py', [input, coverFile, final, ...(templateAudio ? [] : ['--audio', voiceMix])]);
+  await original('cover_first.py', [input, coverFile, final, '--hold', String(coverHold), ...(templateAudio ? [] : ['--audio', voiceMix])]);
   const { streams, format } = await probeVideo(final);
   const video = streams.find(track => track.codec_type === 'video');
   const audio = streams.find(track => track.codec_type === 'audio');
@@ -277,6 +340,7 @@ for (const ratio of ratios) {
   }
   outputs.push({ ratio, video: final, cover: coverFile, seconds: Number(format.duration), width, height,
     audioVideoGap: Math.abs(Number(video.duration) - Number(audio.duration)) });
+  reviewInputs.push({ ratio, video: final, picture: input, audio: templateAudio ? input : voiceMix });
 }
 const transitions = [];
 for (const [index, row] of tl.segs.slice(1).entries()) {
@@ -287,6 +351,26 @@ for (const [index, row] of tl.segs.slice(1).entries()) {
 }
 const audioMix = { ducking: Boolean(audio.music), effects: audio.effects.length, loudnessTarget: presets[style].sound.loudness };
 const repairs = audio.repairs.map(({ id, start, end }) => ({ id, start, end }));
-const delivery = { style, composition, outputs, transitions, coverSelection, audioMix, repairs };
+const editing = { sections: sections.filter((row, index) => row !== script[index]).map(row => row.id),
+  components: [...new Set(pack.map(row => row.use))] };
+let review;
+if (duration >= 90 || chapters.length > 1) {
+  const request = join(job, 'review-input.json');
+  const report = join(job, 'review.json');
+  await json('review-input.json', { duration, coverHold, chapters, exports: reviewInputs,
+    scenes: scenes.map(({ id, a, b }) => ({ id, a, b })) });
+  try {
+    await original('review_delivery.py', [request, report]);
+    const result = await readJson(report);
+    review = { file: report, status: result.status, checkpoints: result.checks.length, frames: result.frames.length };
+  } catch (error) {
+    process.stderr.write(`成片复核报告未生成：${error.message}\n`);
+    review = { status: 'needs_review', message: '请手动检查长片的开头、中段和结尾。' };
+  }
+}
+const deliveredChapters = chapters.map(chapter => ({ ...chapter,
+  at: +(chapter.at + coverHold).toFixed(3), until: +(chapter.until + coverHold).toFixed(3) }));
+const delivery = { style, composition, outputs, transitions, coverSelection, audioMix, repairs, editing,
+  ...(deliveredChapters.length ? { chapters: deliveredChapters } : {}), ...(review ? { review } : {}) };
 await json('delivery.json', delivery);
 process.stdout.write(`${JSON.stringify({ ...outputs[0], ...delivery })}\n`);

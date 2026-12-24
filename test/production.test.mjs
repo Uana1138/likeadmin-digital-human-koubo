@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -74,7 +74,7 @@ test('staged quote prevents batch until the downloaded first take is reviewed an
     status: async () => ({ status: 'success', videoUrl: picture }),
     download: async () => new Response('fixture'),
   };
-  const workflow = makeWorkflow({ workDir, api, audioProbe: async () => 5, probe: async () => {} });
+  const workflow = makeWorkflow({ workDir, api, audioProbe: async () => 5, probe: async () => ({ format: { duration: 2 } }) });
   const options = { project, quality: 'standard', segments: [
     { id: 's1', t: '第一段', host: 'host', audioUrl: audio },
     { id: 's2', t: 'Hello world', lang_code: 'en', host: 'host', audioUrl: audio },
@@ -85,6 +85,8 @@ test('staged quote prevents batch until the downloaded first take is reviewed an
   assert.equal(submitted, 0);
   await workflow.submit({ ...approve, ids: ['s1'] });
   await workflow.download({ project, ids: ['s1'] });
+  const extra = { id: 'cat', source: 'assets/acdeb10a-0039-4048-b3d0-cdbce1cc1909/result-1.mp4', t: 'Bonsoir !', lang_code: 'fr' };
+  await assert.rejects(workflow.importTakes({ project, segments: [extra] }), /下载/);
   await assert.rejects(workflow.sampleReview({ project, accepted: true, note: '确认' }), /抽帧/);
   const folder = join(workDir, project, 'qa/s1');
   await mkdir(folder, { recursive: true });
@@ -94,10 +96,58 @@ test('staged quote prevents batch until the downloaded first take is reviewed an
   await workflow.submit({ ...approve, ids: ['s2'] });
   assert.equal(submitted, 2);
   await workflow.download({ project, ids: ['s2'] });
+  await mkdir(join(workDir, project, extra.source, '..'), { recursive: true });
+  await writeFile(join(workDir, project, extra.source), 'fixture');
+  assert.deepEqual((await workflow.importTakes({ project, segments: [extra] })).ids, ['cat']);
+  const reprice = await workflow.quote(options);
+  assert.equal(reprice.totalPoints, 30);
+  assert.equal(reprice.remainingPoints, 0);
+  assert.equal(reprice.segments.at(-1).points, 0);
+  assert.equal(reprice.segments.at(-1).imported, true);
+  assert.equal((await workflow.status({ project, ids: ['cat'] }))[0].billingPending, undefined);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(join(workDir, project, 'ids.json'), 'utf8'))), ['s1', 's2', 'cat']);
+  assert.deepEqual(JSON.parse(await readFile(join(workDir, project, 'script.json'), 'utf8')).map(row => row.id), ['s1', 's2', 'cat']);
+  const reusable = join(workDir, 'authorized.mp4');
+  await writeFile(reusable, 'fixture');
+  const english = { id: 'return', source: reusable, t: 'Back to the studio.', lang_code: 'en', confirmReuse: true };
+  await assert.rejects(workflow.importTakes({ project, segments: [english] }), /确认复用/);
+  const localWorkflow = makeWorkflow({ workDir, api, allowLocalImport: true, probe: async () => ({ format: { duration: 2 } }) });
+  assert.deepEqual((await localWorkflow.importTakes({ project, segments: [english] })).ids, ['return']);
   const retry = await workflow.retake({ project, id: 's2' });
   assert.equal(retry.status, 'unsubmitted');
   assert.equal(retry.previousTakes[0].taskId, '2');
   await assert.rejects(workflow.submit({ ...approve, ids: ['s2'] }), /失效/);
+});
+
+test('repricing a retake preserves imported clips when the only generated take needs replacement', async t => {
+  const workDir = await scratch(t);
+  const project = 'mixed';
+  const api = {
+    pricing: async () => ({ standard: 3 }),
+    submit: async () => ({ taskId: '1', status: 'accepted' }),
+    status: async () => ({ status: 'success', videoUrl: picture }),
+    download: async () => new Response('fixture'),
+  };
+  const workflow = makeWorkflow({ workDir, api, allowLocalImport: true,
+    audioProbe: async () => 3, probe: async () => ({ format: { duration: 3 } }) });
+  const options = { project, quality: 'standard', imageUrl: picture, audioUrl: audio,
+    segments: [{ id: 's1', t: '重新试拍。' }] };
+  const first = await workflow.quote(options);
+  await workflow.submit({ project, quoteId: first.quoteId, maxPoints: 9 });
+  await workflow.download({ project });
+  const source = join(workDir, 'fixture.mp4');
+  await writeFile(source, 'fixture');
+  await workflow.importTakes({ project, segments: [{ id: 's2', t: 'The next scene.', source, confirmReuse: true }] });
+  await workflow.retake({ project, id: 's1' });
+
+  const reprice = await workflow.quote(options);
+  assert.deepEqual(reprice.segments.map(row => [row.id, row.status, row.points]), [
+    ['s1', 'unsubmitted', 9], ['s2', 'success', 0],
+  ]);
+  const script = JSON.parse(await readFile(join(workDir, project, 'script.json'), 'utf8'));
+  assert.deepEqual(script.map(row => row.id), ['s1', 's2']);
+  const state = JSON.parse(await readFile(join(workDir, project, 'likeadmin-tasks.json'), 'utf8'));
+  assert.equal(state.rows[0].takes[0].taskId, '1');
 });
 
 test('asset contracts cover fixed-point search and duration pricing without guessing the SKU', () => {
