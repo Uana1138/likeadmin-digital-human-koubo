@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在 Codex、Claude Code 或其他 Agent 中安装 LikeAdmin 数字人口播。">
+  <title>安装 LikeAdmin 数字人口播</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #152335;
+      background: #edf2f6;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #155754; }
+    a:focus-visible, button:focus-visible, summary:focus-visible, textarea:focus-visible {
+      outline: 2px solid #087b6e;
+      outline-offset: 4px;
+    }
+
+    .container {
+      width: min(100% - 2.5rem, 58rem);
+      margin-inline: auto;
+    }
+
+    header { padding-block: 1.4rem; }
+    header a { color: #213647; font-size: .94rem; text-underline-offset: .25em; }
+    main { padding: clamp(1.4rem, 6vw, 4rem) 0 3rem; }
+
+    h1 {
+      max-width: 19em;
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.55rem);
+      line-height: 1.18;
+    }
+
+    .intro {
+      margin: 1rem 0 2rem;
+      color: #40586d;
+      line-height: 1.8;
+    }
+
+    .launchers {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .85rem;
+    }
+
+    .client {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: clamp(1.2rem, 4vw, 1.75rem);
+      border: 1px solid #d3dce4;
+      border-radius: .85rem;
+      background: #fff;
+    }
+
+    .client h2, .alternatives h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      line-height: 1.4;
+    }
+
+    .client p, .alternatives p {
+      margin: .45rem 0 1.25rem;
+      color: #40586d;
+      line-height: 1.7;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.8rem;
+      padding: .62rem 1rem;
+      border: 1px solid transparent;
+      border-radius: .5rem;
+      background: #155754;
+      color: #fff;
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .button:hover { background: #104644; }
+    .client .button { margin-top: auto; }
+
+    .alternatives {
+      margin-top: 1rem;
+      padding: 1.4rem 0;
+      border-bottom: 1px solid #c5d3df;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.2rem; }
+    .actions a { text-underline-offset: .24em; }
+    .secondary { background: #fff; color: #155754; border-color: #9cb8b6; }
+    .secondary:hover { background: #dcebea; }
+    details { margin-top: .95rem; }
+    summary { width: fit-content; cursor: pointer; color: #155754; }
+    textarea {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      min-height: 13rem;
+      margin-top: .7rem;
+      padding: .9rem;
+      resize: vertical;
+      border: 1px solid #9cb0be;
+      border-radius: .5rem;
+      background: #fff;
+      color: #152335;
+      font: inherit;
+      line-height: 1.65;
+    }
+
+    #copy-status:not(:empty) { margin: .75rem 0 0; }
+    .download-note { margin: 1rem 0 0; color: #40586d; font-size: .92rem; line-height: 1.7; }
+    [hidden] { display: none; }
+
+    @media (max-width: 36rem) {
+      .launchers { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="container">
+    <a href="https://github.com/Uana1138/likeadmin-digital-human-koubo">返回 GitHub 项目</a>
+  </header>
+  <main class="container">
+    <h1>安装 LikeAdmin 数字人口播</h1>
+    <p class="intro">选择已安装的桌面客户端。新会话会预填安装指令，确认后按发送。</p>
+
+    <div class="launchers">
+      <section class="client">
+        <h2>Codex</h2>
+        <p>在 ChatGPT 桌面端打开新的本机会话。</p>
+        <a class="button" data-launch="codex://new?prompt=" href="#install-instructions">在 Codex 打开</a>
+      </section>
+      <section class="client">
+        <h2>Claude Code</h2>
+        <p>在 Claude Desktop 的 Code 会话中打开。</p>
+        <a class="button" data-launch="claude://code/new?q=" href="#install-instructions">在 Claude Code 打开</a>
+      </section>
+    </div>
+
+    <section id="install-instructions" class="alternatives">
+      <h2>用其他 Agent 或手动安装</h2>
+      <p>使用 Claude Code 命令行、OpenClaw 或 WorkBuddy 时，把安装指令发到当前对话。</p>
+      <div class="actions">
+        <button class="button secondary" id="copy" type="button" hidden>复制安装指令</button>
+        <a href="https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest">下载 ZIP</a>
+        <a href="https://github.com/Uana1138/likeadmin-digital-human-koubo#快速安装">查看安装指南</a>
+      </div>
+      <p id="copy-status" role="status"></p>
+      <details id="prompt-details">
+        <summary>查看安装指令</summary>
+        <textarea aria-label="安装指令" id="prompt" readonly>请在这台电脑上为我当前使用的 Agent 配置 LikeAdmin 数字人口播。按 README 的「让 Agent 协助安装」步骤，先检查已有 Skill 和 MCP，缺少时从 GitHub Releases 下载正式版并安装。API Key 只在本机向导或终端输入。安装后重新加载 Skill 和 MCP，并查询 LikeAdmin 余额和口播模式来验证连接。验证成功后给我一条入门提示词，先别生成视频。
+项目：https://github.com/Uana1138/likeadmin-digital-human-koubo</textarea>
+      </details>
+      <noscript><p>可以展开安装指令，手动复制并发给 Agent。</p></noscript>
+    </section>
+
+    <p class="download-note">选择 ZIP 时，在 Releases 的 Assets 下载 likeadmin-koubo-v*.zip，完整解压后运行对应系统的安装入口。</p>
+  </main>
+
+  <script>
+    const promptField = document.getElementById('prompt');
+    const promptText = promptField.value.trim();
+
+    for (const link of document.querySelectorAll('[data-launch]')) {
+      link.href = link.dataset.launch + encodeURIComponent(promptText);
+    }
+
+    const copy = document.getElementById('copy');
+    const status = document.getElementById('copy-status');
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(promptText);
+        status.textContent = '已复制。把指令粘贴到当前 Agent 的聊天框发送。';
+      } catch {
+        document.getElementById('prompt-details').open = true;
+        promptField.focus();
+        promptField.select();
+        status.textContent = '已选中安装指令。按 Ctrl+C 或 ⌘C 复制。';
+      }
+    });
+  </script>
+</body>
+</html>

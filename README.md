@@ -3,6 +3,12 @@
 <p align="center"><strong>选一张照片，给一段原稿或一个主题，在 Agent 里做成带字幕和封面的口播。</strong><br>用自己的 LikeAdmin API Key 生成配音和数字人，字幕、剪辑与封面在本机完成。</p>
 
 <p align="center">
+  <a href="https://uana1138.github.io/likeadmin-digital-human-koubo/"><strong>打开 Agent 安装页</strong></a> ·
+  <a href="#agent-install">复制安装指令</a> ·
+  <a href="https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest">下载 ZIP</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/License-MIT-444444"></a>
   <a href="skills/digital-human-koubo/SKILL.md"><img alt="口播 Agent Skill" src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-d97624"></a>
   <a href="https://api.likeadmin.cn/"><img alt="LikeAdmin API" src="https://img.shields.io/badge/Avatar-LikeAdmin%20API-168061"></a>
@@ -38,11 +44,30 @@
 
 ## 快速安装
 
-### 1. 下载并解压项目
+<a name="agent-install"></a>
+
+### 让 Agent 协助安装
+
+使用 Codex 或 Claude Desktop 时，点安装页上的客户端按钮，确认打开后发送预填的指令。使用 Claude Code 命令行、OpenClaw 或 WorkBuddy 时，可以直接复制下面的指令。 [打开 Agent 安装页](https://uana1138.github.io/likeadmin-digital-human-koubo/)
+
+```text
+请在这台电脑上为我当前使用的 Agent 配置 LikeAdmin 数字人口播。按 README 的「让 Agent 协助安装」步骤，先检查已有 Skill 和 MCP，缺少时从 GitHub Releases 下载正式版并安装。API Key 只在本机向导或终端输入。安装后重新加载 Skill 和 MCP，并查询 LikeAdmin 余额和口播模式来验证连接。验证成功后给我一条入门提示词，先别生成视频。
+项目：https://github.com/Uana1138/likeadmin-digital-human-koubo
+```
+
+1. **先检查当前客户端。** 查看是否已有 `likeadmin-koubo` Skill 和 `likeadmin-koubo-local` MCP，并尝试查询余额。已连通就直接给出用法。已有配置但无法连接时，先报告具体问题。
+2. **按需下载安装。** 从 GitHub Releases 下载正式发布的 `likeadmin-koubo-v*.zip` 附件并完整解压。有保存的 Key 时，命令行安装会读取本机配置。需要填 Key 或当前 Agent 无权执行本机命令时，引导用户运行本机安装向导。 [下载正式发布包](https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest)
+3. **验证后开始。** 重开客户端或新会话，确认能调用 Skill 和 `likeadmin_assets` 查询余额与口播模式。WorkBuddy 先按向导输出添加连接器和导入技能，见 [更多接入方式](#其他-agent可选)。查询成功后，给出该客户端的试用提示词。 [首次试用示例](#3-填自己的-likeadmin-key打开新会话)
+
+在解压目录指定客户端时，Windows PowerShell 使用 `.\安装.cmd --agent <客户端> --no-launch`，macOS 或 Linux 使用 `sh ./install.sh --agent <客户端> --no-launch`。将 `<客户端>` 换成 `codex`、`claude`、`openclaw` 或 `workbuddy`。
+
+### 手动安装
+
+#### 1. 下载并解压项目
 
 在 Releases 的 Assets 中下载 `likeadmin-koubo-v*.zip`，完整解压后打开 `likeadmin-koubo` 目录。个人使用可以直接在本机安装。 [下载最新发布包](https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest) · [远程接入指南](REMOTE.md)
 
-### 2. 把 Skill 安装到你使用的 Agent
+#### 2. 把 Skill 安装到你使用的 Agent
 
 最简单的方法是运行安装向导，在菜单里选 **Codex** 或 **Claude Code**。它会检查依赖，把口播 Skill 安装到所选 Agent 的技能目录，并注册本机 MCP。
 
@@ -75,11 +100,7 @@ sh ./install.sh --agent codex --no-launch
 sh ./install.sh --agent claude --no-launch
 ```
 
-已经在 Agent 里工作的话，可以这样请它帮忙安装。
-
-> 请在这台电脑上安装 LikeAdmin 口播 Skill。我已解压发布包，目录是「填写实际路径」。请检查目录并按 README 给当前 Agent 安装和注册本机 MCP。安装需要 API Key 时，让我在终端向导里输入。
-
-### 3. 填自己的 LikeAdmin Key，打开新会话
+#### 3. 填自己的 LikeAdmin Key，打开新会话
 
 到算力超市个人中心的「API 密钥」创建 Key。第一次安装时在向导终端粘贴，输入时会隐藏。向导会验证连接并补齐工具，首次下载依赖需要联网。Agent 首次启动若要求登录，使用自己的 Codex 或 Claude 账号。 [打开算力超市](https://api.likeadmin.cn/)
 
