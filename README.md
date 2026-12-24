@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://uana1138.github.io/likeadmin-digital-human-koubo/"><strong>打开 Agent 安装页</strong></a> ·
   <a href="#agent-install">复制安装指令</a> ·
+  <a href="#检查更新">检查更新</a> ·
   <a href="https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest">下载 ZIP</a>
 </p>
 
@@ -120,10 +121,24 @@ $likeadmin-koubo 帮我做一条介绍「怎么用一张照片做数字人口播
 
 如果风格还没定，Agent 会发两张预览图并说明推荐理由。比如同一个「一张照片做口播」的主题，想做短视频可选 **B 快节奏花字**，想完整讲操作可选 **D 逐步教程**。你已经说清楚的画幅、风格或文案方式，Agent 会直接沿用。 [查看五种风格预览](skills/digital-human-koubo/assets/styles/)
 
+## 检查更新
+
+**v0.10.2 及以后**，在本机 Agent 里发送「检查更新」或「更新口播」。Agent 会显示当前版本、最新正式版本和发布说明。确认后，程序从 GitHub Releases 下载正式 ZIP，校验 SHA-256，再更新当前 Agent。已保存的 LikeAdmin API Key、作品和其他 Agent 配置会保留。完成后按提示重开客户端或新建会话。
+
+**从 v0.10.1 首次升级**，可以复制下面的指令给 Agent，也可以下载最新版并在新版向导选择原来的 Agent，点「检查更新」。这一步会识别现有安装。 [下载最新版](https://github.com/Uana1138/likeadmin-digital-human-koubo/releases/latest)
+
+```text
+帮我升级本机的 LikeAdmin 口播。先从正式 Releases 确认当前版本、最新版本和更新内容，等我同意后下载该版本的 ZIP，用发布附件的 SHA-256 校验再解压。用新版安装向导的「检查更新」或 --update 入口，选择我原来使用的客户端和安装范围。请保留我的 API Key、作品和其他 Agent 配置。完成后提示我重新打开会话。项目：https://github.com/Uana1138/likeadmin-digital-human-koubo
+```
+
+Windows 图形向导里的「检查更新」会在可见的终端展示版本与说明，由用户确认。macOS 和 Linux 的终端向导可选择「0. 检查更新」。终端也可在解压目录使用 `--check-update` 只查询，或使用 `--update --agent <客户端>` 查看并确认升级。原先以项目方式安装时，继续传同一个 `--project <目录>`。
+
+WorkBuddy 更新后会得到新的连接器配置和 Skill ZIP，按向导显示的路径在 WorkBuddy 里更新连接器并重新导入技能。
+
 ## 创作流程
 
 1. **给素材。** 用有权使用的正脸照，支持 JPG、PNG 和 WebP。可以让 Agent 打开本机选图窗口，或者给它照片的完整路径。确认后照片才会传给 LikeAdmin。已有录音可以直接驱动口型，已有音色可以复用来配音。要克隆新音色，另准备一段授权录音。
-2. **看报价和试拍。** Agent 给出段数、预计时长和积分。确认报价后先做第一段。看试拍时检查人像、发音和口型，并核对台词。通过后再继续，发现问题可以只重做对应段落。
+2. **看报价和试拍。** 新项目的图片数字人默认用 MAX 档，也可指定标准或快速档。Agent 给出档位、段数、预计时长和积分。确认报价后先做第一段。看试拍时检查人像、发音和口型，并核对台词。通过后再继续，发现问题可以只重做对应段落。
 3. **收成片。** Agent 会把通过检查的片段在本机剪好。它会告诉你成片和封面的位置。默认 MP4 开头展示约半秒封面，JPG 也会单独保存。想换封面时，可以让 Agent 发候选帧，再选一帧重新导出。
 
 查看风格图、查询余额和报价无需积分。新配音、新克隆音色和数字人生成按 LikeAdmin 实时报价，从使用者自己的账号扣费。有预算上限就提前告诉 Agent。已有录音驱动的普通口播适合按预算出片。

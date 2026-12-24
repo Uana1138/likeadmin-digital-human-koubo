@@ -31,6 +31,7 @@ test('market quote, accepted submission, reconciliation and download for the ref
     const params = JSON.parse(options.body);
     if (url.pathname === '/api/v1/apps/pic_lipsync/submit') {
       assert.equal(params.model, 'super-lipsync-pro');
+      assert.equal(params.quality, 'standard');
       assert.equal(params.image_url, 'https://media.example/person.jpg');
       assert.equal(params.audio_url, 'https://media.example/voice.mp3');
       assert.equal(params.request_key, undefined);
@@ -59,6 +60,7 @@ test('market quote, accepted submission, reconciliation and download for the ref
     segments: [{ id: 's1', t: '第一段' }, { id: 's2', t: '第二段', mode: 'text', estimatedSeconds: 6 }],
   };
   const quote = await flow.quote(plan);
+  assert.equal(quote.quality, 'standard');
   assert.equal(quote.totalPoints, 42);
   assert.equal(quote.segments[1].durationEstimated, true);
   const first = { project: 'example', quoteId: quote.quoteId, maxPoints: 42, ids: ['s1'] };
@@ -84,6 +86,12 @@ test('market quote, accepted submission, reconciliation and download for the ref
     { id: 's1', t: '第一段' }, { id: 's2', t: '第二段' },
   ]);
   await assert.rejects(flow.quote({ ...plan, imageUrl: 'https://media.example/other.jpg' }), /已有生成记录/);
+  const continued = await flow.quote({ ...plan, quality: undefined });
+  assert.equal(continued.quality, 'standard');
+  assert.equal(continued.totalPoints, 42);
+  assert.equal(continued.remainingPoints, 0);
+  assert.deepEqual((await flow.status({ project: plan.project })).map(row => row.taskId), ['market-1', 'market-2']);
+  await assert.rejects(flow.quote({ ...plan, quality: 'max' }), /已有生成记录/);
 });
 
 test('media download requires an approved origin and never forwards the account key', async () => {

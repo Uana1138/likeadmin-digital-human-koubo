@@ -53,10 +53,12 @@ echo 无法打开安装目录，请解压完整发布包后重试。
 set "RESULT=1"
 :report
 if not defined KOUBO_WINDOWS_STATUS_DIR exit /b %RESULT%
+if /i "%~1"=="--update" goto write_status
 if "%RESULT%"=="0" (
   echo 安装成功。请回到安装向导查看使用方法。
 ) else (
   echo 安装未完成。请查看上面的原因，在安装向导里重试。
 )
+:write_status
 if exist "%KOUBO_WINDOWS_STATUS_DIR%\." >"%KOUBO_WINDOWS_STATUS_DIR%\exit-code" echo %RESULT%
 exit /b %RESULT%

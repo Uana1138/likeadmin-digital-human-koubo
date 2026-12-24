@@ -7,8 +7,9 @@ import { parseArgs } from 'node:util';
 import { agentCommand } from '../src/agent-command.mjs';
 import { localConfigDir } from '../src/local-profile.mjs';
 import { localEnvironment, root } from '../src/runtime.mjs';
-import { agents, installAgent, reportInstallError, runAgentCommand } from './install-agent.mjs';
+import { agents, installAgent, reportInstallError, runAgentCommand, upgradeAgent } from './install-agent.mjs';
 import { setupMedia } from './setup-media.mjs';
+import { makeUpdates } from '../src/update.mjs';
 
 const supported = new Set(['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64']);
 const dependencies = {
@@ -50,14 +51,36 @@ async function ask(message) {
   finally { input.close(); }
 }
 
-async function chooseAgent(name) {
+async function chooseAgent(name, offerUpdate = false) {
   if (name === undefined) {
     console.log('1. Codex\n2. Claude Code\n3. OpenClaw\n4. WorkBuddy');
+    if (offerUpdate) console.log('0. 检查更新');
     const answer = await ask('选择要接入的 Agent [1–4]（回车选 Codex）：');
+    if (offerUpdate && answer === '0') return null;
     name = { '': 'codex', 1: 'codex', 2: 'claude', 3: 'openclaw', 4: 'workbuddy' }[answer];
   }
   if (!Object.hasOwn(agents, name)) throw new Error('请选择 Codex、Claude Code、OpenClaw 或 WorkBuddy。');
   return name;
+}
+
+async function checkInTerminal(agent, project, checkOnly = false) {
+  const updates = makeUpdates();
+  const found = await updates.check({ agent, project });
+  if (checkOnly) {
+    console.log(JSON.stringify(found));
+    return;
+  }
+  console.log(`当前版本 v${found.currentVersion}，最新版本 v${found.latestVersion}`);
+  if (!found.updateAvailable) {
+    console.log('已使用最新版本。');
+    return;
+  }
+  console.log(found.releaseNotes || found.releaseUrl);
+  if (!/^y(?:es)?$/i.test(await ask('下载、校验并安装这个版本？[y/N] '))) return;
+  const result = await updates.apply({ agent, project, version: found.latestVersion, sha256: found.sha256 });
+  console.log(`当前版本 v${result.currentVersion}。`);
+  if (result.file) console.log(`连接器配置：${result.file}\n技能包：${result.skillArchive}`);
+  if (result.action) console.log(result.action);
 }
 
 function hasAgent(name) {
@@ -96,10 +119,11 @@ async function main() {
     options: {
       agent: { type: 'string' }, project: { type: 'string' }, help: { type: 'boolean' },
       'no-launch': { type: 'boolean' }, 'enter-key': { type: 'boolean' }, 'open-agent': { type: 'string' },
+      'check-update': { type: 'boolean' }, update: { type: 'boolean' }, 'activate-update': { type: 'string' },
     },
   });
   if (values.help) {
-    console.log('用法：运行本系统的安装入口，或 node scripts/setup.mjs [--agent codex|claude|openclaw|workbuddy] [--project 目录] [--no-launch]');
+    console.log('用法：运行本系统的安装入口 [--agent codex|claude|openclaw|workbuddy] [--project 目录] [--no-launch] [--check-update | --update]');
     return;
   }
   if (!supported.has(process.platform + '-' + process.arch)) {
@@ -107,6 +131,18 @@ async function main() {
   }
   const project = values.project ? resolve(values.project) : undefined;
   const profile = localConfigDir();
+  if (values['activate-update'] !== undefined) {
+    if (!Object.hasOwn(agents, values.agent)) throw new Error('更新需要指定已有安装的 Agent。');
+    useInstalledAgentPath(profile);
+    console.log(JSON.stringify(await upgradeAgent(values.agent, project, values['activate-update'])));
+    return;
+  }
+  if (values['check-update'] || values.update) {
+    localEnvironment();
+    useInstalledAgentPath(profile);
+    await checkInTerminal(await chooseAgent(values.agent), project, values['check-update']);
+    return;
+  }
   const client = values['open-agent'];
   if (client !== undefined) {
     if (!['codex', 'claude'].includes(client)) throw new Error('可打开 Codex 或 Claude Code。');
@@ -126,7 +162,12 @@ async function main() {
 
   localEnvironment();
   console.log('\nLikeAdmin 数字人口播安装向导\n');
-  const name = await chooseAgent(values.agent);
+  const name = await chooseAgent(values.agent, true);
+  if (name === null) {
+    useInstalledAgentPath(profile);
+    await checkInTerminal(await chooseAgent(), project);
+    return;
+  }
   const agent = agents[name];
   if (name === 'openclaw' && project) throw new Error('OpenClaw 使用当前账户的 MCP 注册表，请省略 --project。');
   const projects = resolve(process.env.KOUBO_WORK_DIR || join(profile, 'projects'));

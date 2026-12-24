@@ -16,12 +16,15 @@ const zip = [
   "            archive.write(item, Path('likeadmin-koubo') / relative)",
 ].join('\n');
 
-export async function exportWorkBuddy({ directory, root, source, env, name, mcp, node = process.execPath, python }) {
+export async function exportWorkBuddy({ directory, root, source, env, name, mcp, node = process.execPath, python, previous }) {
   const file = join(directory, 'mcp.json');
   const skillArchive = join(directory, 'likeadmin-koubo-skill.zip');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await writeJson(file, {
-    mcpServers: { [name]: { type: 'stdio', command: node, args: [mcp], cwd: root, env, timeout: 120_000 } },
+    ...previous,
+    mcpServers: { ...previous?.mcpServers, [name]: {
+      timeout: 120_000, ...previous?.mcpServers?.[name], type: 'stdio', command: node, args: [mcp], cwd: root, env,
+    } },
   });
   const packed = spawnSync(python, ['-c', zip, source, skillArchive], { stdio: 'inherit', windowsHide: true });
   if (packed.error || packed.status !== 0) throw new Error('WorkBuddy 技能压缩失败。');

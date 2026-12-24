@@ -117,8 +117,10 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
       for (const row of segments) {
         if (row.host && !Object.hasOwn(roles, row.host) && !row.imageUrl) throw new Error(`还未配置角色 ${row.host}。`);
       }
+      const quality = options.quality ?? state?.rows?.[0]?.body?.quality ?? 'max';
+      const quoteOptions = { ...options, quality };
       const rows = segments.map(segment => ({
-        id: segment.id, body: payload(segment, options, { ...profile, ...(Object.hasOwn(roles, segment.host) ? roles[segment.host] : {}) }), estimatedSeconds: segment.estimatedSeconds, status: 'unsubmitted',
+        id: segment.id, body: payload(segment, quoteOptions, { ...profile, ...(Object.hasOwn(roles, segment.host) ? roles[segment.host] : {}) }), estimatedSeconds: segment.estimatedSeconds, status: 'unsubmitted',
       }));
       if (state?.source === 'import') throw new Error('此项目正在使用素材导入入口。');
       if (state?.rows.some(row => row.status !== 'unsubmitted')) {
@@ -141,7 +143,7 @@ export function makeWorkflow({ api, workDir, probe = probeVideo, audioProbe = pr
       await writeJson(join(dir, 'script.json'), script);
       await save(next);
       return {
-        project: options.project, quoteId: next.quoteId, totalPoints: sum(next.rows.map(row => row.points)),
+        project: options.project, quoteId: next.quoteId, quality, totalPoints: sum(next.rows.map(row => row.points)),
         remainingPoints: sum(next.rows.filter(row => row.status === 'unsubmitted').map(row => row.points)),
         ...(brief.requireSample && api.account ? await api.account() : {}),
         segments: next.rows.map(({ id, points, seconds, status, body }) => ({

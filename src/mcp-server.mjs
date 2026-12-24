@@ -42,8 +42,8 @@ const segment = z.object({
   prompt: z.string().max(800).optional(),
 });
 
-export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local, personaFile, voice, production, assets, photoUpload, budget, getOutput = path => path }) {
-  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.1' }, {
+export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local, personaFile, voice, production, assets, photoUpload, budget, updates, getOutput = path => path }) {
+  const server = new McpServer({ name: 'likeadmin-koubo', version: '0.10.2' }, {
     instructions: '用户尚未选定风格或希望对比时，调用 likeadmin_style_previews 展示两种风格。用户问包装效果时，调用 likeadmin_packaging_gallery 发图。指定组件和台词卡点时，用 likeadmin_packaging_plan 保存。用户已经明确的设置直接沿用。使用本人 LikeAdmin 账号。先报价并取得确认，再生成、下载和本机渲染。',
   });
   function register(name, description, inputSchema, action, readOnlyHint = false) {
@@ -55,6 +55,21 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
         return { isError: true, content: [{ type: 'text', text: error.message }] };
       }
     });
+  }
+
+  if (local && updates) {
+    const scope = {
+      agent: z.enum(['codex', 'claude', 'openclaw', 'workbuddy']),
+      project: z.string().max(4096).optional().describe('仅项目级安装填写该 Agent 项目的本机绝对路径。账户级安装省略。'),
+    };
+    register('likeadmin_check_update', '检查当前 Agent 安装的口播版本，读取最新正式版本及发布说明。此步骤只查询。', scope, updates.check, true);
+    register('likeadmin_apply_update', '用户看过更新内容并明确确认安装这个版本后，下载、校验并升级其本机口播安装。按检查结果传相同版本和 SHA-256。', {
+      ...scope, version: z.string().regex(/^\d{1,8}\.\d{1,8}\.\d{1,8}$/),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/), confirmed: z.literal(true),
+    }, updates.start);
+    register('likeadmin_update_status', '查询当前本机的升级结果。安装成功后按结果提示重新加载 Skill 和 MCP。', {
+      jobId: z.string().uuid(),
+    }, updates.status, true);
   }
 
   if (budget) {
@@ -201,9 +216,9 @@ export function makeMcpServer({ root, workDir, workflow, api, renderJobs, local,
     return { ...capabilities, ...account };
   }, true);
 
-  register('likeadmin_quote', '为参考项目的 script.json 段落估价，保存本地分段计划。生成前把分段、时长和总积分告诉用户。', {
+  register('likeadmin_quote', '为参考项目的 script.json 段落估价，保存本地分段计划。生成前把档位、分段、时长和总积分告诉用户。', {
     project, imageUrl: mediaUrl.optional(), audioUrl: mediaUrl.optional(),
-    quality: z.enum(['fast', 'standard', 'max']).default('standard'),
+    quality: z.enum(['fast', 'standard', 'max']).optional().describe('新项目默认 max。已有报价时省略该字段会沿用原档位。'),
     segments: z.array(segment).min(1).max(100),
   }, workflow.quote);
 

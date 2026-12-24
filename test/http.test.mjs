@@ -22,12 +22,12 @@ test('HTTP MCP authenticates each caller and isolates projects with the same nam
       if (url.pathname === '/api/v1/user/balance') return respond({ available_points: 100 });
       if (url.pathname === '/api/v1/pricing') return respond({
         available: true,
-        pricing_v2: { items: ['fast', 'standard', 'max'].map(quality => ({
-          locked_params: { quality }, billing_mode: 'usage', usage_unit: 'input_second', usage_unit_size: 1, price: { points: 2 },
+        pricing_v2: { items: Object.entries({ fast: 2, standard: 3, max: 4 }).map(([quality, points]) => ({
+          locked_params: { quality }, billing_mode: 'usage', usage_unit: 'input_second', usage_unit_size: 1, price: { points },
         })) },
       });
       if (url.pathname === '/api/v1/apps/pic_lipsync/submit') {
-        submitted.push(key);
+        submitted.push({ key, quality: JSON.parse(options.body).quality });
         return respond({ task_id: 'only-for-a', status: 'queued' });
       }
       assert.fail('unexpected API call');
@@ -62,6 +62,7 @@ test('HTTP MCP authenticates each caller and isolates projects with the same nam
   const list = await a.listTools();
   assert.ok(list.tools.some(tool => tool.name === 'likeadmin_render'));
   assert.ok(!list.tools.some(tool => tool.name === 'likeadmin_workspace'));
+  assert.ok(!list.tools.some(tool => tool.name === 'likeadmin_apply_update'));
   const preview = await call(a, 'likeadmin_style_previews', { styles: ['B', 'C'] });
   assert.equal(preview.isError, undefined);
   assert.ok(JSON.parse(preview.content[0].text).previews.every(item => !Object.hasOwn(item, 'file')));
@@ -72,11 +73,24 @@ test('HTTP MCP authenticates each caller and isolates projects with the same nam
   };
   const rate = await call(a, 'likeadmin_quote', plan);
   assert.equal(rate.isError, undefined);
-  const { quoteId } = JSON.parse(rate.content[0].text);
+  const { quoteId, quality, totalPoints } = JSON.parse(rate.content[0].text);
+  assert.equal(quality, 'max');
+  assert.equal(totalPoints, 32);
   const approved = { project: 'demo', quoteId, ids: ['s1'], acceptTextEstimate: true };
   assert.equal((await call(b, 'likeadmin_submit', approved)).isError, true);
   assert.equal((await call(a, 'likeadmin_submit', approved)).isError, undefined);
-  assert.deepEqual(submitted, ['customer-a']);
+  const fastRate = await call(a, 'likeadmin_quote', { ...plan, project: 'demo-fast', quality: 'fast' });
+  assert.equal(fastRate.isError, undefined);
+  const fastQuote = JSON.parse(fastRate.content[0].text);
+  assert.equal(fastQuote.quality, 'fast');
+  assert.equal(fastQuote.totalPoints, 16);
+  assert.equal((await call(a, 'likeadmin_submit', {
+    ...approved, project: 'demo-fast', quoteId: fastQuote.quoteId,
+  })).isError, undefined);
+  assert.deepEqual(submitted, [
+    { key: 'customer-a', quality: 'max' },
+    { key: 'customer-a', quality: 'fast' },
+  ]);
   const wrongOrigin = await call(b, 'likeadmin_quote', { ...plan, imageUrl: 'https://other.example/avatar.png' });
   assert.equal(wrongOrigin.isError, true);
   assert.match(wrongOrigin.content[0].text, /LIKEADMIN_MEDIA_ORIGINS/);

@@ -13,6 +13,7 @@ import { makeProduction } from './production.mjs';
 import { makeAssets } from './assets.mjs';
 import { makePhotoUpload } from './photo-upload.mjs';
 import { makeBudget } from './budget.mjs';
+import { makeUpdates } from './update.mjs';
 
 localEnvironment();
 const workDir = resolve(root, process.env.KOUBO_WORK_DIR || 'projects');
@@ -31,6 +32,7 @@ const production = makeProduction({ root, workDir, personaFile });
 const server = makeMcpServer({
   root, workDir, api, budget, workflow: makeWorkflow({ api, workDir, persona, budget, roleLibrary: production.roles }),
   renderJobs: makeRenderJobs({ root, workDir }), local: true, personaFile,
+  updates: makeUpdates({ profile: configDir }),
   production, photoUpload: makePhotoUpload({ api, production }), assets: makeAssets({ api, workDir, budget }),
   voice: makeVoiceWorkflow({ api, workDir, persona, budget }),
 });
